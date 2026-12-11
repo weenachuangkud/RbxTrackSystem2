@@ -15,11 +15,11 @@ local Connection: RBXScriptConnection? = nil
 local TracksFolder: Folder? = nil
 
 local NextID = 0
-local TrackByID = {}
-local ActiveTracks = {}
+local TrackByID: { [number]: TypeDef.TrackData } = {}
+local ActiveTracks: { TypeDef.TrackData } = {}
 
-local MoveParts = {}
-local MoveCFrames = {}
+local MoveParts: { BasePart } = {}
+local MoveCFrames: { CFrame } = {}
 local MoveCount = 0
 local PreviousMoveCount = 0
 
@@ -79,7 +79,7 @@ local function SetPartsTransparency(parts: { BasePart }, transparency: number)
 	end
 end
 
-local function CreateTread(trackData, segment: number)
+local function CreateTread(trackData: TypeDef.TrackData, segment: number): TypeDef.TrackTreadData
 	local settings = trackData.TrackSettings
 	local trackInstance = settings.TrackModel:Clone()
 
@@ -114,7 +114,7 @@ local function CreateTread(trackData, segment: number)
 	return tread
 end
 
-local function DestroyTread(tread)
+local function DestroyTread(tread: TypeDef.TrackTreadData)
 	if tread.MiddleInstance then
 		tread.MiddleInstance:Destroy()
 	end
@@ -124,7 +124,7 @@ local function DestroyTread(tread)
 	end
 end
 
-local function ResizeTreads(trackData, requiredCount: number)
+local function ResizeTreads(trackData: TypeDef.TrackData, requiredCount: number)
 	local treads = trackData.Variables.Treads
 
 	while #treads < requiredCount do
@@ -139,7 +139,7 @@ local function ResizeTreads(trackData, requiredCount: number)
 	end
 end
 
-local function ApplyVisibility(trackData)
+local function ApplyVisibility(trackData: TypeDef.TrackData)
 	local variables = trackData.Variables
 	local active = trackData.IsActive
 	local showDetailed = active and not variables.LodActivated
@@ -156,7 +156,7 @@ local function ApplyVisibility(trackData)
 	SetPartsTransparency(variables.LODParts, if showLOD then 0 else 1)
 end
 
-local function RemoveActiveTrack(trackData)
+local function RemoveActiveTrack(trackData: TypeDef.TrackData)
 	local index = trackData._ActiveIndex
 	if not index then
 		return
@@ -174,7 +174,7 @@ local function RemoveActiveTrack(trackData)
 	trackData._ActiveIndex = nil
 end
 
-local function SetActive(trackData, enabled: boolean)
+local function SetActive(trackData: TypeDef.TrackData, enabled: boolean)
 	local isRegistered = trackData._ActiveIndex ~= nil
 	if isRegistered == enabled then
 		trackData.IsActive = enabled
@@ -204,7 +204,7 @@ local function AppendMove(part: BasePart, targetCFrame: CFrame)
 	MoveCFrames[MoveCount] = targetCFrame
 end
 
-local function CreateLODPart(trackData, targetCFrame: CFrame, length: number)
+local function CreateLODPart(trackData: TypeDef.TrackData, targetCFrame: CFrame, length: number)
 	if length <= EPSILON then
 		return
 	end
@@ -226,7 +226,7 @@ local function CreateLODPart(trackData, targetCFrame: CFrame, length: number)
 	trackData.Variables.LODParts[#trackData.Variables.LODParts + 1] = lodPart
 end
 
-local function BuildLODParts(trackData, points)
+local function BuildLODParts(trackData: TypeDef.TrackData, points)
 	for index = 1, #points - 1 do
 		local currentPoint = points[index]
 		local nextPoint = points[index + 1]
@@ -295,7 +295,7 @@ local function BuildLODParts(trackData, points)
 	end
 end
 
-local function GetWheelData(wheelParts: { Instance })
+local function GetWheelData(wheelParts: { Instance }): (BasePart, { BasePart }, { boolean })
 	local wheelSlots = {}
 	local mainPart = nil
 	local maxIndex = 0
@@ -329,13 +329,13 @@ local function GetWheelData(wheelParts: { Instance })
 		assert(wheel, "Missing wheel index: " .. tostring(index))
 
 		wheels[index] = wheel
-		wheelTypes[index] = wheel.Name:find("_", 1, true) ~= nil
+		wheelTypes[index] = wheels[index].Name:split("_")[2] ~= nil
 	end
 
 	return mainPart, wheels, wheelTypes
 end
 
-local function InitializeTrackData(trackData, wheelParts: { Instance })
+local function InitializeTrackData(trackData: TypeDef.TrackData, wheelParts: { Instance })
 	local settings = trackData.TrackSettings
 	assert(settings.TrackModel, "TrackSettings.TrackModel is required")
 	assert(settings.TrackLength and settings.TrackLength > 0, "TrackSettings.TrackLength must be greater than zero")
@@ -362,7 +362,7 @@ local function InitializeTrackData(trackData, wheelParts: { Instance })
 	BuildLODParts(trackData, points)
 end
 
-local function UpdateTrack(trackData, deltaTime: number, cameraPosition: Vector3?, lowQuality: boolean)
+local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, cameraPosition: Vector3?, lowQuality: boolean)
 	local variables = trackData.Variables
 	local mainPart = variables.MainPart
 
@@ -468,7 +468,7 @@ function module.AddTrack(trackSettings: TypeDef.TrackSettings, wheelParts: { Ins
 
 	NextID += 1
 
-	local trackData = {
+	local trackData: TypeDef.TrackData = {
 		ID = NextID,
 
 		IsActive = false,
