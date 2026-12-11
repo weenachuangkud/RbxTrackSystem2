@@ -72,11 +72,7 @@ local function CreateWorker(index: number): Actor
 		task.wait()
 	end
 
-	actor:SendMessage("Command", {
-		Kind = "Init",
-		Context = Context,
-		TracksFolder = TracksFolder,
-	})
+	actor:SendMessage("Command", "Init", Context, TracksFolder)
 
 	return actor
 end
@@ -272,13 +268,14 @@ function module.AddTrack(trackSettings, wheelParts: { Instance }): { ID: number 
 	TrackByID[NextID] = trackRecord
 	WorkerLoads[workerIndex] += 1
 
-	Workers[workerIndex]:SendMessage("Command", {
-		Kind = "Create",
-		ID = NextID,
-		TrackSettings = trackSettings,
-		WheelParts = wheelParts,
-		Output = output,
-	})
+	Workers[workerIndex]:SendMessage(
+		"Command",
+		"Create",
+		NextID,
+		trackSettings,
+		wheelParts,
+		output
+	)
 
 	return {
 		ID = NextID,
@@ -307,11 +304,12 @@ function module.UpdateData(data): boolean
 		assert(type(data.ForceLOD) == "boolean", "ForceLOD must be a boolean")
 	end
 
-	Workers[trackRecord.WorkerIndex]:SendMessage("Command", {
-		Kind = "Update",
-		Data = data,
-		Output = trackRecord.Output,
-	})
+	Workers[trackRecord.WorkerIndex]:SendMessage(
+		"Command",
+		"Update",
+		data,
+		trackRecord.Output
+	)
 
 	return true
 end
@@ -325,10 +323,7 @@ function module.Destroy(trackDataOrID): boolean
 		return false
 	end
 
-	Workers[trackRecord.WorkerIndex]:SendMessage("Command", {
-		Kind = "Destroy",
-		ID = ID,
-	})
+	Workers[trackRecord.WorkerIndex]:SendMessage("Command", "Destroy", ID)
 
 	TrackByID[ID] = nil
 	WorkerLoads[trackRecord.WorkerIndex] = math.max(0, WorkerLoads[trackRecord.WorkerIndex] - 1)
