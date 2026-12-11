@@ -1,9 +1,18 @@
+export type InitSettings = {
+	SimulationMode: ("Serial" | "Parallel")?,
+	WorkerCount: number?,
+}
+
 export type TrackSettings = {
 	TrackModel: (Model | BasePart)?,
 	TrackLength: number,
 	LowDetailPartWidth: number,
 	LowDetailPartHeight: number,
 	MiddleTrack: (Model | BasePart)?,
+}
+
+export type TrackHandle = {
+	ID: number,
 }
 
 export type TrackTreadData = {
@@ -32,6 +41,7 @@ export type TrackData = {
 	IsActive: boolean,
 	Speed: number,
 	LODDistance: number,
+	ForceLOD: boolean,
 
 	TrackSettings: TrackSettings,
 	TrackFolder: Folder?,
@@ -46,6 +56,7 @@ export type TrackUpdateData = {
 	Speed: number?,
 	LODDistance: number?,
 	IsActive: boolean?,
+	ForceLOD: boolean?,
 }
 
 return {}
