@@ -18,7 +18,7 @@ function module.NewSettings(): TypeDef.TrackSettings
 end
 
 function module.Init(settings: TypeDef.InitSettings?)
-	local mode = if settings then settings.SimulationMode or "Serial" else "Serial"
+	local mode = if settings and settings.SimulationMode then settings.SimulationMode else (SimulationMode or "Serial")
 
 	assert(mode == "Serial" or mode == "Parallel", "SimulationMode must be 'Serial' or 'Parallel'")
 
