@@ -1,6 +1,6 @@
 # RbxTrackSystem2
 
-A client-side tank track renderer for Roblox, driven by a shared serial simulation.
+A client-side tank track renderer for Roblox, with shared serial or Actor-based parallel simulation.
 
 ## Quick start
 
@@ -21,14 +21,38 @@ TrackRenderer.UpdateData({
     Speed = 0.05,
     IsActive = true,
 })
+
 ```
+
+## Parallel simulation
+
+Parallel Luau is optional. Select it when initializing:
+
+```lua
+TrackRenderer.Init({
+    SimulationMode = "Parallel",
+    WorkerCount = 4,
+})
+```
+
+## Force low-detail rendering
+
+```lua
+TrackRenderer.UpdateData({
+    ID = track.ID,
+    ForceLOD = true,
+})
+```
+
+Set `ForceLOD` to `false` to return to automatic LOD.
 
 ## Features
 
-- One shared simulation for all tracks.
-- Track data records managed through a small module-level API.
-- Batched tread movement with `BulkMoveTo()`.
+- Shared serial or VMsDispatcher-based parallel simulation.
+- Track handles managed through a module-level API.
+- Batched tread movement using `BulkMoveTo()`.
 - Detailed treads with generated low-detail geometry.
+- Automatic or forced low-detail rendering.
 
 ## Documentation
 

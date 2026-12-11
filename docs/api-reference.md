@@ -4,13 +4,31 @@ All functions are module-level. Call them with dot syntax.
 
 ## Runtime
 
-### `TrackRenderer.Init()`
+### `TrackRenderer.Init(settings: InitSettings?)`
 
-Initializes the client-side simulation. Call it before creating tracks. Repeated calls are safe.
+Initializes the selected client-side simulation. The default mode is `"Serial"`.
 
 ```lua
+-- Serial (default)
 TrackRenderer.Init()
+
+-- Parallel
+TrackRenderer.Init({
+    SimulationMode = "Parallel",
+    WorkerCount = 4,
+})
 ```
+
+| Setting | Type | Default | Description |
+|---|---|---:|---|
+| `SimulationMode` | `"Serial" \| "Parallel"` | `"Serial"` | Selects the simulation implementation. |
+| `WorkerCount` | `number?` | `4` | Number of Actor workers in Parallel mode. Must be a positive integer. |
+
+The simulation mode cannot be changed while initialized. Call `TrackRenderer.Deinit()` before switching modes. Calling `Init()` again with no settings, or with the same mode, is safe.
+
+### `TrackRenderer.Deinit()`
+
+Stops the simulation, destroys all generated track instances, and releases the worker pool in Parallel mode. You can call `Init()` again afterward with either simulation mode.
 
 ## TrackSettings
 
@@ -36,9 +54,9 @@ A template can be a `BasePart` or a `Model`. A model must contain a `BasePart` n
 
 ## Creating a track
 
-### `TrackRenderer.new(trackSettings: TrackSettings, wheels: {Instance}) -> TrackData`
+### `TrackRenderer.new(trackSettings: TrackSettings, wheels: {Instance}) -> TrackHandle`
 
-Creates a track and returns its data table. New tracks are inactive.
+Creates a track and returns a lightweight handle. New tracks are inactive. In Parallel mode, creation is dispatched to the assigned worker and the generated parts appear asynchronously.
 
 ```lua
 local track = TrackRenderer.new(settings, tank:GetChildren())
@@ -61,18 +79,15 @@ Main
 
 Indices must start at `1`, with no gaps or duplicates.
 
-## TrackData
+## TrackHandle
 
-`new()` returns a plain table. Use these properties to identify and control the track.
+The returned handle is a plain table.
 
-| Property | Type | Default | Description |
-|---|---|---:|---|
-| `ID` | `number` | Assigned | Unique track identifier. |
-| `IsActive` | `boolean` | `false` | Whether the track is being rendered. |
-| `Speed` | `number` | `0` | Track movement speed, in studs per second. |
-| `LODDistance` | `number` | `100` | Camera distance from the chassis `Main` part before low detail is used. |
+| Property | Type | Description |
+|---|---|---|
+| `ID` | `number` | Unique track identifier. |
 
-Use `UpdateData()` to change runtime properties.
+The handle does not expose the worker's internal simulation record. Use `UpdateData()` to change runtime properties.
 
 ## Updating a track
 
@@ -86,23 +101,25 @@ TrackRenderer.UpdateData({
     Speed = 0.1,
     LODDistance = 150,
     IsActive = true,
+    ForceLOD = false,
 })
 ```
 
-| Field | Type | Description |
-|---|---|---|
-| `ID` | `number` | Required track identifier. |
-| `Speed` | `number?` | New movement speed, in studs per second. |
-| `LODDistance` | `number?` | New low-detail distance threshold, in studs. |
-| `IsActive` | `boolean?` | Starts or stops rendering the track. |
+| Field | Type | Default | Description |
+|---|---|---:|---|
+| `ID` | `number` | Required | Track identifier. |
+| `Speed` | `number?` | Unchanged | New movement speed, in studs per second. |
+| `LODDistance` | `number?` | Unchanged | New low-detail distance threshold, in studs. |
+| `IsActive` | `boolean?` | Unchanged | Starts or stops rendering the track. |
+| `ForceLOD` | `boolean?` | `false` | Forces low-detail rendering when true; false returns to automatic LOD. |
 
-Returns `true` if the track exists, otherwise `false`. Setting `IsActive = false` stops rendering but keeps the track registered.
+Returns `true` if the track is known to the selected simulation, otherwise `false`. In Parallel mode, the update is dispatched asynchronously to the owning worker.
 
 ## Destroying a track
 
-### `TrackRenderer.Destroy(trackDataOrID: TrackData | number) -> boolean`
+### `TrackRenderer.Destroy(trackHandle: TrackHandle | number) -> boolean`
 
-Destroys the generated instances and unregisters the track. Pass either the track table or its ID.
+Destroys the generated instances and unregisters the track. Pass either the track handle or its ID.
 
 ```lua
 TrackRenderer.Destroy(track)
@@ -110,11 +127,24 @@ TrackRenderer.Destroy(track)
 TrackRenderer.Destroy(track.ID)
 ```
 
-Returns `true` if the track was destroyed, otherwise `false`.
+Returns `true` if the track was registered, otherwise `false`.
 
 ## Level of detail
 
 - Detailed treads are used while the camera is within `LODDistance` of the chassis `Main` part.
 - Generated low-detail parts are used beyond that distance.
+- `ForceLOD = true` bypasses the distance check and forces low detail.
 - Roblox's lowest saved graphics quality level forces low detail.
-- `LowDetailPartWidth` and `LowDetailPartHeight` control the generated low-detail part dimensions.
+- `LowDetailPartWidth` and `LowDetailPartHeight` control generated low-detail part dimensions.
+
+## Parallel simulation
+
+Parallel mode creates a fixed pool of Actor workers and assigns each new track to one worker using round-robin assignment. Each worker owns its local track records and active-track array.
+
+The worker pool is created through the bundled VMsDispatcher module. Tracks are assigned to workers in round-robin order, and the public API keeps an ID-to-worker mapping so updates and destruction return to the worker that owns each track.
+
+Each worker keeps its own `TrackByID` registry, dense `ActiveTracks` array, and movement buffers. It calculates tread CFrames in parallel, synchronizes, then applies its own `BulkMoveTo()` batch. Camera position and graphics quality are sent to workers as a small context update. No SharedTables or separate coordinator module are used.
+
+Track creation, updates, and destruction are dispatched asynchronously. The returned boolean from `UpdateData()` confirms that the track ID is registered with a worker and the command was dispatched; it does not confirm that the worker has already applied it.
+
+Parallel mode is experimental and should be profiled against Serial mode in the target experience. More Actors do not automatically mean better performance.
