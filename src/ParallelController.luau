@@ -16,7 +16,6 @@ local Context = SharedTable.new({
 })
 
 local Workers = {}
-local WorkerLoads = {}
 local TrackByID = {}
 
 local NextID = 0
@@ -68,7 +67,9 @@ local function CreateWorker(index: number): Actor
 	actor.Parent = WorkerContainer
 	workerScript.Disabled = false
 
+	local startTime = os.clock()
 	while actor:GetAttribute("Ready") ~= true do
+		assert(os.clock() - startTime < 10, "Parallel worker did not start")
 		task.wait()
 	end
 
@@ -233,7 +234,6 @@ function module.Init(settings)
 
 	for index = 1, workerCount do
 		Workers[index] = CreateWorker(index)
-		WorkerLoads[index] = 0
 	end
 
 	Connection = RunService.RenderStepped:Connect(UpdateTracks)
@@ -266,7 +266,6 @@ function module.AddTrack(trackSettings, wheelParts: { Instance }): { ID: number 
 	}
 
 	TrackByID[NextID] = trackRecord
-	WorkerLoads[workerIndex] += 1
 
 	Workers[workerIndex]:SendMessage(
 		"Command",
@@ -326,7 +325,6 @@ function module.Destroy(trackDataOrID): boolean
 	Workers[trackRecord.WorkerIndex]:SendMessage("Command", "Destroy", ID)
 
 	TrackByID[ID] = nil
-	WorkerLoads[trackRecord.WorkerIndex] = math.max(0, WorkerLoads[trackRecord.WorkerIndex] - 1)
 
 	return true
 end
