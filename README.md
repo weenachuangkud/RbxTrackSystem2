@@ -1,10 +1,10 @@
 # RbxTrackSystem2
 
-A client-side tank track renderer for Roblox, driven by a shared serial simulation.
+A client-side tank track renderer for Roblox, driven by a shared simulation.
 
 ## Quick start
 
-```lua
+\`\`\`lua
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TrackRenderer = require(ReplicatedStorage.Modules.TrackRenderer)
 
@@ -21,17 +21,29 @@ TrackRenderer.UpdateData({
     Speed = 0.05,
     IsActive = true,
 })
-```
+\`\`\`
+
+## Parallel simulation
+
+Parallel Luau is optional. Select it when initializing:
+
+\`\`\`lua
+TrackRenderer.Init({
+    SimulationMode = "Parallel",
+    WorkerCount = 4,
+})
+\`\`\`
 
 ## Features
 
-- One shared simulation for all tracks.
-- Track data records managed through a small module-level API.
-- Batched tread movement with `BulkMoveTo()`.
+- Shared serial or Actor-based parallel simulation.
+- Track data handles managed through a module-level API.
+- Batched tread movement with \`BulkMoveTo()\`.
 - Detailed treads with generated low-detail geometry.
+- Automatic or forced low-detail rendering.
 
 ## Documentation
 
 See the [API Reference](docs/api-reference.md) for function signatures, settings, track properties, and setup requirements.
 
-Use the API from a `LocalScript`. Call `TrackRenderer.Init()` before creating tracks.
+Use the API from a \`LocalScript\`. Call \`TrackRenderer.Init()\` before creating tracks.
