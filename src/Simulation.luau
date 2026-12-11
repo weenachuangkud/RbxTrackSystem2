@@ -531,8 +531,7 @@ function module.UpdateData(data: TypeDef.TrackUpdateData): boolean
 end
 
 function module.Destroy(trackDataOrID: TypeDef.TrackData | number): boolean
-	local ID = if type(trackDataOrID) == "table" then trackDataOrID.ID else trackDataOrID
-	assert(type(ID) == "number", "Destroy expects a track data table or numeric ID")
+	local ID: number = if type(trackDataOrID) == "table" then trackDataOrID.ID else trackDataOrID
 
 	local trackData = TrackByID[ID]
 	if not trackData then
