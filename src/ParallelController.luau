@@ -67,6 +67,10 @@ local function CreateWorker(index: number): Actor
 	actor.Parent = WorkerContainer
 	workerScript.Disabled = false
 
+	while actor:GetAttribute("Ready") ~= true do
+		task.wait()
+	end
+
 	actor:SendMessage("Command", {
 		Kind = "Init",
 		Context = Context,
