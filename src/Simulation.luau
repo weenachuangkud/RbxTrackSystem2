@@ -66,7 +66,7 @@ local function GetVisualParts(trackInstance: Instance): { BasePart }
 
 	for _, descendant in trackInstance:GetDescendants() do
 		if descendant:IsA("BasePart") then
-			parts[#parts + 1] = descendant
+			table.insert(parts, descendant)
 		end
 	end
 
