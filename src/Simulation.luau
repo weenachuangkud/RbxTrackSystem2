@@ -526,6 +526,11 @@ function module.UpdateData(data: TypeDef.TrackUpdateData): boolean
 	if data.ForceLOD ~= nil then
 		assert(type(data.ForceLOD) == "boolean", "ForceLOD must be a boolean")
 		trackData.ForceLOD = data.ForceLOD
+
+		if data.ForceLOD then
+			trackData.Variables.LodActivated = true
+			ApplyVisibility(trackData)
+		end
 	end
 
 	if data.IsActive ~= nil then
