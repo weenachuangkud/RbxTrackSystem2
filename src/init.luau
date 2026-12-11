@@ -60,6 +60,14 @@ local function InitParallel(workerCount: number)
 	assert(RunService:IsClient(), "TrackRenderer is a client-side renderer")
 
 	local dispatcherClone = DispatcherModule:Clone()
+
+	-- The embedded LocalScript is only a worker template. Keep it disabled
+	-- while the dispatcher module itself is under ReplicatedFirst.
+	local controllerTemplate = dispatcherClone:FindFirstChild(VM_NAME)
+	if controllerTemplate and controllerTemplate:IsA("LocalScript") then
+		controllerTemplate.Enabled = false
+	end
+
 	dispatcherClone.Parent = PARALLEL_PARENT
 	dispatcherClone.Name = DISPATCHER_NAME
 
