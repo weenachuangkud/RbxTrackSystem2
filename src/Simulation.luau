@@ -569,4 +569,28 @@ function module.Destroy(trackDataOrID: TypeDef.TrackHandle | number): boolean
 	return true
 end
 
+function module.Deinit()
+	if Connection then
+		Connection:Disconnect()
+		Connection = nil
+	end
+
+	local IDs = {}
+	for ID in TrackByID do
+		table.insert(IDs, ID)
+	end
+
+	for _, ID in IDs do
+		module.Destroy(ID)
+	end
+
+	NextID = 0
+	TracksFolder = nil
+	table.clear(MoveParts)
+	table.clear(MoveCFrames)
+	MoveCount = 0
+	PreviousMoveCount = 0
+end
+
 return module
+
