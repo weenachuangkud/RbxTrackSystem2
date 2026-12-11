@@ -51,11 +51,11 @@ Returns a new settings table.
 
 | Property | Type | Default | Description |
 |---|---|---:|---|
-| `TrackModel` | `Model | BasePart?` | `nil` | Detailed tread template. Required. |
+| `TrackModel` | `Model or BasePart?` | `nil` | Detailed tread template. Required. |
 | `TrackLength` | `number` | `100` | Target length of each detailed tread segment, in studs. |
 | `LowDetailPartWidth` | `number` | `1` | Width of generated low-detail parts. |
 | `LowDetailPartHeight` | `number` | `1` | Height of generated low-detail parts. |
-| `MiddleTrack` | `Model | BasePart?` | `nil` | Optional template for the additional middle tread segment. |
+| `MiddleTrack` | `Model or BasePart?` | `nil` | Optional template for the additional middle tread segment. |
 
 A template can be a `BasePart` or a `Model`. Models must contain a `BasePart` named `Main`; that part is used as the movement root. Connect the model's other parts to it.
 
