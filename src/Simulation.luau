@@ -4,6 +4,7 @@
 local RunService = game:GetService("RunService")
 
 local Utils = require(script.Parent.Utils)
+local TypeDef = require(script.Parent.TypeDefinitions)
 
 local GetTotalLength = Utils.getotallength
 local LerpThroughPoints = Utils.lerpthroughpoints
@@ -462,7 +463,7 @@ function module.Init()
 	Connection = RunService.RenderStepped:Connect(UpdateTracks)
 end
 
-function module.AddTrack(trackSettings, wheelParts: { Instance })
+function module.AddTrack(trackSettings: TypeDef.TrackSettings, wheelParts: { Instance }): TypeDef.TrackData
 	assert(Connection, "Call TrackRenderer.Init() before creating tracks")
 
 	NextID += 1
@@ -502,7 +503,7 @@ function module.AddTrack(trackSettings, wheelParts: { Instance })
 	return trackData
 end
 
-function module.UpdateData(data)
+function module.UpdateData(data: TypeDef.TrackUpdateData): boolean
 	assert(type(data) == "table", "UpdateData expects a table containing ID")
 	assert(type(data.ID) == "number", "UpdateData requires a numeric ID")
 
@@ -529,8 +530,8 @@ function module.UpdateData(data)
 	return true
 end
 
-function module.Destroy(trackOrID)
-	local ID = if type(trackOrID) == "table" then trackOrID.ID else trackOrID
+function module.Destroy(trackDataOrID: TypeDef.TrackData | number): boolean
+	local ID = if type(trackDataOrID) == "table" then trackDataOrID.ID else trackDataOrID
 	assert(type(ID) == "number", "Destroy expects a track data table or numeric ID")
 
 	local trackData = TrackByID[ID]
