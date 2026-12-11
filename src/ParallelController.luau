@@ -1,6 +1,8 @@
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local RunService = game:GetService("RunService")
 
+require(script.Parent.Utils)
+
 local module = {}
 
 local Connection: RBXScriptConnection? = nil
@@ -57,7 +59,6 @@ local function CreateWorker(index: number): Actor
 	actor.Name = "TrackWorker_" .. tostring(index)
 
 	script.Parent.Utils:Clone().Parent = actor
-	script.Parent.TypeDefinitions:Clone().Parent = actor
 	script.Parent.ParallelSimulation:Clone().Parent = actor
 
 	local workerScript = script.Parent.ParallelWorker:Clone()
