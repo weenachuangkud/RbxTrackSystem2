@@ -309,7 +309,7 @@ local function GetWheelData(wheelParts: { Instance })
 			continue
 		end
 
-		local index = tonumber(wheel.Name:match("^(%d+)"))
+		local index = tonumber(wheel.Name:split("_")[1])
 		assert(index and index >= 1, "Wheel names must start with a positive index, for example '1_Idler'")
 
 		assert(not wheelSlots[index], "Duplicate wheel index: " .. tostring(index))
@@ -345,7 +345,6 @@ local function InitializeTrackData(trackData, wheelParts: { Instance })
 	variables.MainPart = mainPart
 	variables.Wheels = wheels
 	variables.WheelTypes = wheelTypes
-	variables.IsAModel = settings.TrackModel:IsA("Model")
 
 	local trackFolder = Instance.new("Folder")
 	trackFolder.Name = tostring(trackData.ID)
@@ -485,7 +484,6 @@ function module.AddTrack(trackSettings, wheelParts: { Instance })
 			Treads = {},
 			LODParts = {},
 			MainPart = nil,
-			IsAModel = false,
 			LodActivated = false,
 		},
 
