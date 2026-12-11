@@ -136,8 +136,8 @@ function module.ReturnPoints(Wheels: { BasePart }, WheelTypes: { boolean }?): { 
 		end
 
 		local nextwheel = Wheels[nextindex]
-		local hasType = if WheelTypes then WheelTypes[index] else wheel.Name:find("_", 1, true) ~= nil
-		local nextHasType = if WheelTypes then WheelTypes[nextindex] else nextwheel.Name:find("_", 1, true) ~= nil
+		local hasType = if WheelTypes then WheelTypes[index] else wheel.Name:split("_")[2] ~= nil
+		local nextHasType = if WheelTypes then WheelTypes[nextindex] else nextwheel.Name:split("_")[2] ~= nil
 		local rightvector = wheel.CFrame.RightVector
 
 		local Pos1, Pos2 = module.GetExternalTangentPoint(
