@@ -6,8 +6,8 @@ local RunService = game:GetService("RunService")
 local Utils = require(script.Parent.Utils)
 local TypeDef = require(script.Parent.TypeDefinitions)
 
-local GetTotalLength = Utils.getotallength
-local LerpThroughPoints = Utils.lerpthroughpoints
+local GetTotalLength = Utils.GetTotalLength
+local LerpThroughPoints = Utils.LerpThroughPoints
 
 local module = {}
 
@@ -222,7 +222,7 @@ local function CreateLODPart(trackData: TypeDef.TrackData, targetCFrame: CFrame,
 	)
 	lodPart.Parent = trackData.TrackFolder
 
-	Utils.WeldConstaint(lodPart, mainPart)
+	Utils.WeldConstraint(lodPart, mainPart)
 	trackData.Variables.LODParts[#trackData.Variables.LODParts + 1] = lodPart
 end
 
