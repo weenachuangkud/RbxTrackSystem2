@@ -22,11 +22,6 @@ TrackRenderer.UpdateData({
     IsActive = true,
 })
 
--- Optional: force low-detail rendering
-TrackRenderer.UpdateData({
-    ID = track.ID,
-    ForceLOD = true,
-})
 ```
 
 ## Parallel simulation
@@ -39,6 +34,17 @@ TrackRenderer.Init({
     WorkerCount = 4,
 })
 ```
+
+## Force low-detail rendering
+
+```lua
+TrackRenderer.UpdateData({
+    ID = track.ID,
+    ForceLOD = true,
+})
+```
+
+Set `ForceLOD` to `false` to return to automatic LOD.
 
 ## Features
 
