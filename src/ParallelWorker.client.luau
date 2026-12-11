@@ -42,3 +42,5 @@ actor:BindToMessage("Command", function(command)
 		Simulation.Destroy(command.ID)
 	end
 end)
+
+actor:SetAttribute("Ready", true)
