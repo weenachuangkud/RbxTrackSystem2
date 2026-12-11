@@ -3,43 +3,45 @@ assert(actor, "ParallelWorker must be parented to an Actor")
 
 local Simulation = require(script.Parent.ParallelSimulation)
 
-actor:BindToMessage("Command", function(command)
-	if command.Kind == "Init" then
-		Simulation.Init(command.Context, command.TracksFolder)
+actor:BindToMessage("Command", function(kind, first, second, third, fourth)
+	if kind == "Init" then
+		Simulation.Init(first, second)
 		return
 	end
 
-	if command.Kind == "Create" then
+	if kind == "Create" then
+		local output = fourth
 		local success, result = pcall(
 			Simulation.AddTrack,
-			command.ID,
-			command.TrackSettings,
-			command.WheelParts,
-			command.Output
+			first,
+			second,
+			third,
+			output
 		)
 
 		if not success then
-			command.Output.Error = tostring(result)
-			command.Output.Count = 0
-			command.Output.Initialized = false
+			output.Error = tostring(result)
+			output.Count = 0
+			output.Initialized = false
 		end
 
 		return
 	end
 
-	if command.Kind == "Update" then
-		local success, result = pcall(Simulation.UpdateData, command.Data)
-		if not success then
-			local output = command.Output
-			if output then
-				output.Error = tostring(result)
-			end
+	if kind == "Update" then
+		local data = first
+		local output = second
+		local success, result = pcall(Simulation.UpdateData, data)
+
+		if not success and output then
+			output.Error = tostring(result)
 		end
+
 		return
 	end
 
-	if command.Kind == "Destroy" then
-		Simulation.Destroy(command.ID)
+	if kind == "Destroy" then
+		Simulation.Destroy(first)
 	end
 end)
 
