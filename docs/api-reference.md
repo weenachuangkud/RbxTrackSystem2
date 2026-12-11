@@ -22,7 +22,7 @@ TrackRenderer.Init({
 | Setting | Type | Default | Description |
 |---|---|---:|---|
 | `SimulationMode` | `"Serial" \| "Parallel"` | `"Serial"` | Selects the simulation implementation. |
-| `WorkerCount` | `number?` | `4` | Number of Actor workers in Parallel mode. Must be an integer from 1 to 16. |
+| `WorkerCount` | `number?` | `4` | Number of Actor workers in Parallel mode. Must be a positive integer. |
 
 The simulation mode cannot be changed after initialization. Calling `Init()` again with no settings, or with the same mode, is safe.
 
