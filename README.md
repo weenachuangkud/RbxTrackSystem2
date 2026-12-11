@@ -1,314 +1,158 @@
 # RbxTrackSystem2
 
-A data-oriented fork of [CornerYes/TrackSystem](https://github.com/CornerYes/TrackSystem).
-
-RbxTrackSystem2 renders tank tracks on the client. Its public API uses one shared renderer runtime, while each created track is represented by a data table.
+A client-side tank track renderer using a shared serial simulation.
 
 ## Quick start
 
-Require the same ModuleScript from your client scripts and initialize the renderer once. Create as many track records as you need after initialization.
-
-```lua
+\`\`\`lua
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TrackRenderer = require(ReplicatedStorage.Modules.TrackRenderer)
 
--- Initialize the shared client runtime once.
 TrackRenderer.Init()
 
 local settings = TrackRenderer.NewSettings()
 settings.TrackModel = ReplicatedStorage.Tracks.SimpleTrack
 settings.TrackLength = 0.65
-settings.LowDetailPartWidth = 3
-settings.LowDetailPartHeight = 0.3
 
 local track = TrackRenderer.new(settings, workspace.Tank:GetChildren())
 
--- Tracks are created inactive. Activate one and set its speed.
 TrackRenderer.UpdateData({
     ID = track.ID,
     Speed = 0.05,
     IsActive = true,
 })
+\`\`\`
 
--- Change only the speed.
-TrackRenderer.UpdateData({
-    ID = track.ID,
-    Speed = 0.1,
-})
-
--- Stop rendering this track without destroying it.
-TrackRenderer.UpdateData({
-    ID = track.ID,
-    IsActive = false,
-})
-
--- Destroy the track and its generated instances.
-TrackRenderer.Destroy(track)
-```
-
-All public functions are module-level functions. Call them with dot syntax, not colon syntax.
+All functions are module-level. Use dot syntax, not colon syntax.
 
 ---
 
 ## API
 
-### TrackRenderer.Init()
+### 1. Runtime
 
-`lua
+#### \`TrackRenderer.Init()\`
+
+\`\`\`lua
 TrackRenderer.Init()
-`
+\`\`\`
 
-Initializes the shared renderer runtime on the client.
+Initializes the shared renderer on the client. Call it before creating tracks. Repeated calls are safe and do not create additional update connections.
 
-- Must be called before TrackRenderer.new().
-- Creates the shared RenderStepped update connection.
-- Creates or reuses workspace.Terrain.Tracks for generated track instances.
-- Safe to call more than once; repeated calls do not create additional update connections.
-- Must run in a client context. Calling it on the server raises an error.
+### 2. TrackSettings
 
-There is no per-track Render() method and no separate update connection for each track. The renderer updates every active track through the shared runtime.
+#### \`TrackRenderer.NewSettings() -> TrackSettings\`
 
-### TrackRenderer.NewSettings()
-
-`lua
+\`\`\`lua
 local settings = TrackRenderer.NewSettings()
-`
+\`\`\`
 
-Returns a new settings table with these defaults.
+Returns a new settings table.
 
 | Property | Type | Default | Description |
 |---|---|---:|---|
-| TrackModel | Model or BasePart, optional | nil | Template used to create each detailed tread segment. Required before calling new(). |
-| TrackLength | number | 100 | Target length of each detailed tread segment, in studs. Must be greater than zero. |
-| LowDetailPartWidth | number | 1 | Width of the generated low-detail track parts, in studs. |
-| LowDetailPartHeight | number | 1 | Height of the generated low-detail track parts, in studs. |
-| MiddleTrack | Model or BasePart, optional | nil | Optional template for an additional tread segment placed between regular detailed segments. |
+| \`TrackModel\` | \`Model \| BasePart?\` | \`nil\` | Detailed tread template. Required. |
+| \`TrackLength\` | \`number\` | \`100\` | Target length of each detailed tread segment, in studs. |
+| \`LowDetailPartWidth\` | \`number\` | \`1\` | Width of generated low-detail parts. |
+| \`LowDetailPartHeight\` | \`number\` | \`1\` | Height of generated low-detail parts. |
+| \`MiddleTrack\` | \`Model \| BasePart?\` | \`nil\` | Optional template for the additional middle tread segment. |
 
-The returned table can be modified before passing it to TrackRenderer.new():
+A template can be a \`BasePart\` or a \`Model\`. Models must contain a \`BasePart\` named \`Main\`; that part is used as the movement root. Connect the model's other parts to it.
 
-`lua
-local settings = TrackRenderer.NewSettings()
+Configure settings before calling \`new()\`.
 
-settings.TrackModel = ReplicatedStorage.Tracks.SimpleTrack
-settings.TrackLength = 0.65
-settings.LowDetailPartWidth = 3
-settings.LowDetailPartHeight = 0.3
-settings.MiddleTrack = ReplicatedStorage.Tracks.MiddleTrack
-`
+### 3. Creating a track
 
-TrackModel is required. A template can be a single BasePart or a Model. If it is a Model, it must contain a BasePart named Main somewhere inside it. The same rule applies to MiddleTrack when it is a Model.
+#### \`TrackRenderer.new(trackSettings, wheels) -> TrackData\`
 
-The renderer moves the template's Main part (or the BasePart itself). Other visual parts in a model must be connected to that root part so they follow its movement.
-
-Treat settings as creation-time configuration. Set them before calling new().
-
-### TrackRenderer.new(trackSettings, wheels)
-
-`lua
-local track = TrackRenderer.new(settings, wheels)
-`
-
-Creates a track, generates its detailed and low-detail instances, registers it with the shared runtime, and returns a TrackData table.
+\`\`\`lua
+local track = TrackRenderer.new(settings, tank:GetChildren())
+\`\`\`
 
 | Parameter | Type | Description |
 |---|---|---|
-| trackSettings | TrackSettings | Settings returned by NewSettings() and configured before creation. |
-| wheels | { Instance } | Collection containing the chassis Main part and the indexed wheel parts. Non-BasePart instances are ignored. |
+| \`trackSettings\` | \`TrackSettings\` | Settings returned by \`NewSettings()\`. |
+| \`wheels\` | \`{ Instance }\` | Chassis and wheel parts used to build the track path. Non-\`BasePart\` instances are ignored. |
 
-The track is initially inactive. Call UpdateData() with IsActive = true to start rendering and movement.
+The returned track is initially inactive and receives a unique \`ID\`.
 
-Each created track receives a unique numeric ID. Use this ID with UpdateData(), or pass either the ID or the returned track table to Destroy().
+**Wheel naming**
 
-#### Wheel naming
+The wheel collection must include a \`BasePart\` named \`Main\` and at least two indexed wheel parts.
 
-The wheel collection must contain:
-
-- A BasePart named exactly Main. This is the chassis reference used for low-detail track welding and distance checks.
-- At least two indexed wheel BaseParts. Each wheel name must start with a positive, sequential index.
-
-Examples:
-
-`text
+\`\`\`text
 Main
 1_Idler
 2_RoadWheel
 3_RoadWheel
 4_Drive
-`
+\`\`\`
 
-The numeric prefixes determine wheel order; the order of instances in the wheels array does not. Indices must start at 1 and have no gaps or duplicates. The suffix after "_" is used as a wheel-type marker by the path builder; the suffix text itself is not interpreted.
+Numeric prefixes determine wheel order. Indices must start at \`1\`, be sequential, and contain no duplicates.
 
-### TrackData
+### 4. TrackData
 
-new() returns a plain data table. Its main fields are:
+\`new()\` returns a plain data table. These are the runtime properties intended for use by game code:
 
 | Property | Type | Default | Description |
 |---|---|---:|---|
-| ID | number | Assigned | Unique ID assigned by the renderer. Use it to identify this track in UpdateData(). |
-| IsActive | boolean | false | Whether this track is registered in the active update list and rendered. Change it through UpdateData(). |
-| Speed | number | 0 | Track movement speed in studs per second. Positive and negative values move along the track path in opposite directions. |
-| LODDistance | number | 100 | Camera distance from the chassis Main part, in studs, beyond which the low-detail track is shown. |
-| TrackSettings | TrackSettings | Provided settings | Settings used to create this track. |
-| TrackFolder | Folder, optional | Generated | Folder containing this track's generated instances, under workspace.Terrain.Tracks. Managed by the renderer. |
-| Variables | TrackVariables | Generated | Internal cached wheel, tread, LOD, and movement state. Do not modify it directly. |
-| _ActiveIndex | number, optional | nil | Internal index in the renderer's active-track array. Do not modify it. |
+| \`ID\` | \`number\` | Assigned | Unique track identifier. |
+| \`IsActive\` | \`boolean\` | \`false\` | Whether the track is being rendered and updated. |
+| \`Speed\` | \`number\` | \`0\` | Track movement speed, in studs per second. |
+| \`LODDistance\` | \`number\` | \`100\` | Camera distance from the chassis \`Main\` part at which low detail is used. |
 
-Use UpdateData() to change runtime properties instead of assigning to the returned table directly. In particular, changing IsActive directly does not update the renderer's active-track list.
+Use \`UpdateData()\` to change runtime properties. Do not assign to \`IsActive\` directly.
 
-#### TrackVariables (internal)
+### 5. Updating a track
 
-The returned TrackData includes a Variables table used internally by the renderer.
+#### \`TrackRenderer.UpdateData(data) -> boolean\`
 
-| Property | Type | Description |
-|---|---|---|
-| Offset | number | Normalized position offset around the track path. |
-| Wheels | { BasePart } | Wheel parts ordered by their numeric name prefixes. |
-| WheelTypes | { boolean } | Cached wheel-type markers derived from the wheel names. |
-| Treads | { TrackTreadData } | Generated detailed tread instances and their cached root/visual parts. |
-| LODParts | { BasePart } | Generated low-detail parts. |
-| MainPart | BasePart, optional | The chassis part named Main. |
-| LodActivated | boolean | Whether the low-detail representation is currently selected. |
-
-These fields are exposed as part of the data record, but they are renderer-owned implementation state. Do not edit or depend on them in game code.
-
-### TrackRenderer.UpdateData(data)
-
-`lua
-local success = TrackRenderer.UpdateData({
+\`\`\`lua
+TrackRenderer.UpdateData({
     ID = track.ID,
-    Speed = 0.15,
+    Speed = 0.1,
     LODDistance = 150,
     IsActive = true,
 })
-`
+\`\`\`
 
-Applies a partial update to an existing track. Only fields supplied in the table are changed.
+Applies a partial update. Omitted fields remain unchanged.
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| ID | number | Yes | ID of the track to update. |
-| Speed | number, optional | No | New movement speed, in studs per second. |
-| LODDistance | number, optional | No | New distance threshold for low-detail rendering, in studs. |
-| IsActive | boolean, optional | No | Activates or deactivates the track. |
+| Field | Type | Description |
+|---|---|---|
+| \`ID\` | \`number\` | Required track identifier. |
+| \`Speed\` | \`number?\` | New movement speed, in studs per second. |
+| \`LODDistance\` | \`number?\` | New low-detail distance threshold, in studs. |
+| \`IsActive\` | \`boolean?\` | Starts or stops rendering the track. |
 
-You can update any combination of optional fields in one call:
+Returns \`true\` when the track exists, or \`false\` when the ID is unknown. Setting \`IsActive = false\` stops rendering without destroying the track.
 
-`lua
--- Change speed only.
-TrackRenderer.UpdateData({
-    ID = track.ID,
-    Speed = 0.2,
-})
+### 6. Destroying a track
 
--- Change LOD distance and active state.
-TrackRenderer.UpdateData({
-    ID = track.ID,
-    LODDistance = 75,
-    IsActive = true,
-})
-`
+#### \`TrackRenderer.Destroy(trackDataOrID) -> boolean\`
 
-Returns true when the ID belongs to a registered track. Returns false when the ID is unknown or the track has already been destroyed. Invalid field types raise an error.
-
-Setting IsActive to false removes the track from the active update list and hides its generated visuals. The track remains registered and can be activated again later.
-
-### TrackRenderer.Destroy(trackDataOrID)
-
-`lua
+\`\`\`lua
 TrackRenderer.Destroy(track)
 -- or
 TrackRenderer.Destroy(track.ID)
-`
+\`\`\`
 
-Unregisters the track, destroys its generated folder and instances, and clears its cached runtime data.
+Destroys the generated track instances and unregisters the track. Accepts the returned \`TrackData\` table or its numeric ID.
 
-- Accepts either the TrackData table returned by new() or its numeric ID.
-- Returns true when a registered track was destroyed.
-- Returns false when the track ID is not registered.
-- A destroyed track cannot be reactivated. Call new() to create another one.
+Returns \`true\` when the track was destroyed, or \`false\` when it was not found.
 
 ---
 
 ## Level of detail
 
-The renderer creates both detailed tread instances and a low-detail representation when a track is created.
+- Detailed treads are used within \`LODDistance\`.
+- Low-detail parts are used beyond \`LODDistance\`.
+- Roblox's lowest saved graphics quality level forces low detail.
+- \`LowDetailPartWidth\` and \`LowDetailPartHeight\` control the generated low-detail part dimensions.
 
-- Detailed tread instances are shown while the track is active and outside the low-detail range.
-- Low-detail parts are shown when the camera is farther from the chassis Main part than LODDistance.
-- Roblox's lowest saved graphics quality level also forces the low-detail representation.
-- LowDetailPartWidth and LowDetailPartHeight control the cross-section of the generated low-detail parts.
-- If MiddleTrack is provided, an additional middle segment is created and moved with each detailed tread segment.
+## Notes
 
-LOD visibility is selected by the shared renderer. It is not a per-track rendering mode that needs to be updated manually.
-
----
-
-## Updating multiple tracks
-
-A single LocalScript can manage many track records. Other LocalScripts that require the same ModuleScript can also use the shared module runtime.
-
-`lua
-local TrackRenderer = require(game.ReplicatedStorage.Modules.TrackRenderer)
-
-TrackRenderer.Init()
-
-local tracks = {}
-
-for _, tank in workspace.Tanks:GetChildren() do
-    if not tank:IsA("Model") then
-        continue
-    end
-
-    local settings = TrackRenderer.NewSettings()
-    settings.TrackModel = game.ReplicatedStorage.Tracks.SimpleTrack
-    settings.TrackLength = 0.65
-
-    local track = TrackRenderer.new(settings, tank:GetChildren())
-
-    TrackRenderer.UpdateData({
-        ID = track.ID,
-        Speed = 0.05,
-        IsActive = true,
-    })
-
-    table.insert(tracks, track)
-end
-
--- Change every track's speed.
-local function SetAllTrackSpeeds(speed: number)
-    for _, track in tracks do
-        TrackRenderer.UpdateData({
-            ID = track.ID,
-            Speed = speed,
-        })
-    end
-end
-
--- Stop every track without destroying it.
-local function StopAllTracks()
-    for _, track in tracks do
-        TrackRenderer.UpdateData({
-            ID = track.ID,
-            IsActive = false,
-        })
-    end
-end
-
--- Destroy every track.
-local function DestroyAllTracks()
-    for _, track in tracks do
-        TrackRenderer.Destroy(track.ID)
-    end
-
-    table.clear(tracks)
-end
-`
-
-## Runtime notes
-
-- The renderer is client-side. Create and update visual tracks from LocalScripts.
-- Call Init() before creating tracks. It is safe for multiple LocalScripts to call it because initialization is shared and idempotent.
-- Each active track is updated by the same RenderStepped connection.
-- Tread movement is collected into shared buffers and applied with workspace:BulkMoveTo() once per frame.
-- Track records are plain tables, not objects with per-track methods.
-- The old per-track Actor mode and SeparateActor setting are not part of this API.
+- The renderer is client-side; initialize and manage it from a \`LocalScript\`.
+- Multiple tracks share one \`RenderStepped\` connection and one \`BulkMoveTo()\` update.
+- Track records are data tables, not objects with per-track methods.
+- The old \`SeparateActor\` setting and per-track Actor mode are not part of this API.
