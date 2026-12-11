@@ -4,7 +4,7 @@
 --   workspace.Thing.Track
 --   ReplicatedStorage.Modules.TrackRenderer
 --   ReplicatedStorage.Tracks.SimpleTrackThin
---   ReplicatedStorage.Events.ev (Bindable RemoteEvent or RemoteEvent)
+--   ReplicatedStorage.Events.ev (RemoteEvent)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -107,8 +107,12 @@ local function CreateTracks(amount)
 
 		rig:PivotTo(basePivot * CFrame.new(GetGridOffset(index)))
 
-		if not RegisterTrack(rig) and rig ~= trackTemplate then
-			rig:Destroy()
+		if not RegisterTrack(rig) then
+			if rig ~= trackTemplate then
+				rig:Destroy()
+			end
+
+			break
 		end
 	end
 
