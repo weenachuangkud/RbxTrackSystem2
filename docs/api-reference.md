@@ -107,7 +107,7 @@ TrackRenderer.UpdateData({
 | `Speed` | `number?` | New movement speed, in studs per second. |
 | `LODDistance` | `number?` | New low-detail distance threshold, in studs. |
 | `IsActive` | `boolean?` | Starts or stops rendering the track. |
-| `ForceLOD` | `boolean?` | Forces low-detail rendering when true; false returns to automatic LOD. |
+| `ForceLOD` | `boolean?` | `false` | Forces low-detail rendering when true; false returns to automatic LOD. |
 
 Returns `true` if the track is known to the selected simulation, otherwise `false`. In Parallel mode, the update is dispatched asynchronously to the owning worker.
 
