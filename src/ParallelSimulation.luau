@@ -4,6 +4,8 @@
 local RunService = game:GetService("RunService")
 
 local Utils = require(script.Parent.Utils)
+local TypeDef = require(script.Parent.TypeDefinitions)
+
 local GetTotalLength = Utils.GetTotalLength
 local LerpThroughPoints = Utils.LerpThroughPoints
 
@@ -11,13 +13,40 @@ local module = {}
 
 local Connection: RBXScriptConnection? = nil
 local TracksFolder: Folder? = nil
-local Context: SharedTable? = nil
+local Output: BindableEvent? = nil
 
-local TrackByID = {}
-local ActiveTracks = {}
+local CameraPosition: Vector3? = nil
+local LowQuality = false
+
+local TrackByID: { [number]: TypeDef.TrackData } = {}
+local ActiveTracks: { TypeDef.TrackData } = {}
+
+local MoveParts: { BasePart } = {}
+local MoveCFrames: { CFrame } = {}
+local MoveCount = 0
+local PreviousMoveCount = 0
 
 local LOD_LENGTH = 1
 local EPSILON = 1e-6
+
+local function GetTracksFolder(): Folder
+	if TracksFolder and TracksFolder.Parent then
+		return TracksFolder
+	end
+
+	local folder = workspace.Terrain:FindFirstChild("Tracks")
+	if folder and folder:IsA("Folder") then
+		TracksFolder = folder
+		return folder
+	end
+
+	folder = Instance.new("Folder")
+	folder.Name = "Tracks"
+	folder.Parent = workspace.Terrain
+
+	TracksFolder = folder
+	return folder
+end
 
 local function GetTrackRoot(trackInstance: Instance): BasePart
 	if trackInstance:IsA("BasePart") then
@@ -34,7 +63,7 @@ local function GetVisualParts(trackInstance: Instance): { BasePart }
 	local parts = {}
 
 	if trackInstance:IsA("BasePart") then
-		table.insert(parts, trackInstance)
+		parts[1] = trackInstance
 		return parts
 	end
 
@@ -53,14 +82,13 @@ local function SetPartsTransparency(parts: { BasePart }, transparency: number)
 	end
 end
 
-local function CreateTread(trackData, segment: number)
+local function CreateTread(trackData: TypeDef.TrackData, segment: number): TypeDef.TrackTreadData
 	local settings = trackData.TrackSettings
 	local trackInstance = settings.TrackModel:Clone()
 
 	trackInstance.Name = "trackpart_" .. tostring(segment)
 	trackInstance.Parent = trackData.TrackFolder
 
-	local detailedVisible = trackData.IsActive and not trackData.Variables.LodActivated
 	local tread = {
 		Instance = trackInstance,
 		Root = GetTrackRoot(trackInstance),
@@ -71,6 +99,7 @@ local function CreateTread(trackData, segment: number)
 		MiddleVisualParts = nil,
 	}
 
+	local detailedVisible = trackData.IsActive and not trackData.Variables.LodActivated
 	SetPartsTransparency(tread.VisualParts, if detailedVisible then 0 else 1)
 
 	if settings.MiddleTrack then
@@ -88,26 +117,22 @@ local function CreateTread(trackData, segment: number)
 	return tread
 end
 
-local function DestroyTread(tread)
+local function DestroyTread(tread: TypeDef.TrackTreadData)
 	if tread.MiddleInstance then
 		tread.MiddleInstance:Destroy()
 	end
 
-	tread.Instance:Destroy()
+	if tread.Instance then
+		tread.Instance:Destroy()
+	end
 end
 
-local function PublishParts(trackData)
-	local output = trackData.Output
-	output.TreadCount = #trackData.Variables.Treads
-	output.HasMiddle = trackData.TrackSettings.MiddleTrack ~= nil
-	output.PartsVersion += 1
-end
-
-local function ResizeTreads(trackData, requiredCount: number)
+local function ResizeTreads(trackData: TypeDef.TrackData, requiredCount: number)
 	local treads = trackData.Variables.Treads
 
 	while #treads < requiredCount do
-		table.insert(treads, CreateTread(trackData, #treads + 1))
+		local segment = #treads + 1
+		treads[segment] = CreateTread(trackData, segment)
 	end
 
 	while #treads > requiredCount do
@@ -115,11 +140,9 @@ local function ResizeTreads(trackData, requiredCount: number)
 		DestroyTread(tread)
 		treads[#treads] = nil
 	end
-
-	PublishParts(trackData)
 end
 
-local function ApplyVisibility(trackData)
+local function ApplyVisibility(trackData: TypeDef.TrackData)
 	local variables = trackData.Variables
 	local active = trackData.IsActive
 	local showDetailed = active and not variables.LodActivated
@@ -134,13 +157,9 @@ local function ApplyVisibility(trackData)
 	end
 
 	SetPartsTransparency(variables.LODParts, if showLOD then 0 else 1)
-
-	if not active or variables.LodActivated then
-		trackData.Output.Count = 0
-	end
 end
 
-local function RemoveActiveTrack(trackData)
+local function RemoveActiveTrack(trackData: TypeDef.TrackData)
 	local index = trackData._ActiveIndex
 	if not index then
 		return
@@ -158,13 +177,14 @@ local function RemoveActiveTrack(trackData)
 	trackData._ActiveIndex = nil
 end
 
-local function SetActive(trackData, enabled: boolean)
+local function SetActive(trackData: TypeDef.TrackData, enabled: boolean)
 	local isRegistered = trackData._ActiveIndex ~= nil
-	trackData.IsActive = enabled
-
 	if isRegistered == enabled then
+		trackData.IsActive = enabled
 		return
 	end
+
+	trackData.IsActive = enabled
 
 	if enabled then
 		local index = #ActiveTracks + 1
@@ -177,7 +197,17 @@ local function SetActive(trackData, enabled: boolean)
 	ApplyVisibility(trackData)
 end
 
-local function CreateLODPart(trackData, targetCFrame: CFrame, length: number)
+local function AppendMove(part: BasePart, targetCFrame: CFrame)
+	if not part.Parent then
+		return
+	end
+
+	MoveCount += 1
+	MoveParts[MoveCount] = part
+	MoveCFrames[MoveCount] = targetCFrame
+end
+
+local function CreateLODPart(trackData: TypeDef.TrackData, targetCFrame: CFrame, length: number)
 	if length <= EPSILON then
 		return
 	end
@@ -196,10 +226,10 @@ local function CreateLODPart(trackData, targetCFrame: CFrame, length: number)
 	lodPart.Parent = trackData.TrackFolder
 
 	Utils.WeldConstraint(lodPart, mainPart)
-	table.insert(trackData.Variables.LODParts, lodPart)
+	trackData.Variables.LODParts[#trackData.Variables.LODParts + 1] = lodPart
 end
 
-local function BuildLODParts(trackData, points)
+local function BuildLODParts(trackData: TypeDef.TrackData, points)
 	for index = 1, #points - 1 do
 		local currentPoint = points[index]
 		local nextPoint = points[index + 1]
@@ -285,8 +315,8 @@ local function GetWheelData(wheelParts: { Instance }): (BasePart, { BasePart }, 
 
 		local index = tonumber(wheel.Name:split("_")[1])
 		assert(index and index >= 1, "Wheel names must start with a positive index, for example '1_Idler'")
-		assert(not wheelSlots[index], "Duplicate wheel index: " .. tostring(index))
 
+		assert(not wheelSlots[index], "Duplicate wheel index: " .. tostring(index))
 		wheelSlots[index] = wheel
 		maxIndex = math.max(maxIndex, index)
 	end
@@ -302,13 +332,13 @@ local function GetWheelData(wheelParts: { Instance }): (BasePart, { BasePart }, 
 		assert(wheel, "Missing wheel index: " .. tostring(index))
 
 		wheels[index] = wheel
-		wheelTypes[index] = wheel.Name:split("_")[2] ~= nil
+		wheelTypes[index] = wheels[index].Name:split("_")[2] ~= nil
 	end
 
 	return mainPart, wheels, wheelTypes
 end
 
-local function InitializeTrackData(trackData, wheelParts: { Instance })
+local function InitializeTrackData(trackData: TypeDef.TrackData, wheelParts: { Instance })
 	local settings = trackData.TrackSettings
 	assert(settings.TrackModel, "TrackSettings.TrackModel is required")
 	assert(settings.TrackLength and settings.TrackLength > 0, "TrackSettings.TrackLength must be greater than zero")
@@ -322,7 +352,7 @@ local function InitializeTrackData(trackData, wheelParts: { Instance })
 
 	local trackFolder = Instance.new("Folder")
 	trackFolder.Name = tostring(trackData.ID)
-	trackFolder.Parent = TracksFolder
+	trackFolder.Parent = GetTracksFolder()
 	trackData.TrackFolder = trackFolder
 
 	local points = Utils.ReturnPoints(wheels, wheelTypes)
@@ -333,36 +363,20 @@ local function InitializeTrackData(trackData, wheelParts: { Instance })
 	local numberOfParts = math.max(1, math.ceil(totalLength / settings.TrackLength))
 	ResizeTreads(trackData, numberOfParts)
 	BuildLODParts(trackData, points)
-	ApplyVisibility(trackData)
-
-	trackData.Output.Initialized = true
 end
 
-local function BeginOutput(output): number
-	local version = math.abs(output.Version or 0) + 1
-	output.Version = -version
-	return version
-end
-
-local function FinishOutput(output, version: number, count: number)
-	local previousCount = output.Count or 0
-
-	for index = count + 1, previousCount do
-		output[index] = nil
-	end
-
-	output.Count = count
-	output.Version = version
-end
-
-local function UpdateTrack(trackData, deltaTime: number, cameraPosition: Vector3?, lowQuality: boolean, visibilityChanges, resizeChanges)
-	local output = trackData.Output
-	local version = BeginOutput(output)
+local function UpdateTrack(
+	trackData: TypeDef.TrackData,
+	deltaTime: number,
+	cameraPosition: Vector3?,
+	lowQuality: boolean,
+	visibilityChanges,
+	resizeChanges
+)
 	local variables = trackData.Variables
 	local mainPart = variables.MainPart
 
 	if not mainPart or not mainPart.Parent then
-		FinishOutput(output, version, 0)
 		return
 	end
 
@@ -379,7 +393,6 @@ local function UpdateTrack(trackData, deltaTime: number, cameraPosition: Vector3
 	end
 
 	if useLOD then
-		FinishOutput(output, version, 0)
 		return
 	end
 
@@ -387,7 +400,6 @@ local function UpdateTrack(trackData, deltaTime: number, cameraPosition: Vector3
 	local lengthTable, totalLength = GetTotalLength(points)
 
 	if totalLength <= EPSILON then
-		FinishOutput(output, version, 0)
 		return
 	end
 
@@ -404,10 +416,7 @@ local function UpdateTrack(trackData, deltaTime: number, cameraPosition: Vector3
 
 	variables.Offset = (variables.Offset + (trackData.Speed * deltaTime) / totalLength) % 1
 
-	local moveCount = 0
-	local processCount = math.min(treadCount, numberOfParts)
-
-	for segment = 1, processCount do
+	for segment = 1, math.min(treadCount, numberOfParts) do
 		local tread = variables.Treads[segment]
 		local t1 = (((segment - 1) / numberOfParts) + variables.Offset) % 1
 		local t2 = ((segment / numberOfParts) + variables.Offset) % 1
@@ -418,8 +427,7 @@ local function UpdateTrack(trackData, deltaTime: number, cameraPosition: Vector3
 		local midpoint = (pos1 + pos2) / 2
 		local targetCFrame = CFrame.lookAt(midpoint, pos2, face)
 
-		moveCount += 1
-		output[moveCount] = targetCFrame
+		AppendMove(tread.Root, targetCFrame)
 
 		if tread.MiddleRoot then
 			local t3 = ((segment + 1) / numberOfParts + variables.Offset) % 1
@@ -429,74 +437,111 @@ local function UpdateTrack(trackData, deltaTime: number, cameraPosition: Vector3
 			local middlePoint = (midpoint + midpoint2) / 2
 			local middleCFrame = CFrame.lookAt(middlePoint, pos3, face3)
 
-			moveCount += 1
-			output[moveCount] = middleCFrame
+			AppendMove(tread.MiddleRoot, middleCFrame)
 		end
 	end
-
-	FinishOutput(output, version, moveCount)
 end
 
-local function UpdateTracks(deltaTime: number)
-	local context = Context
-	local cameraPosition = if context.HasCamera then context.CameraPosition else nil
-	local lowQuality = context.LowQuality
+local VisibilityChanges = {}
+local ResizeChanges = {}
+local ErrorChanges = {}
+local FailedTracks = {}
 
-	local visibilityChanges = {}
-	local resizeChanges = {}
+local function UpdateTracks(deltaTime: number)
+	MoveCount = 0
+	table.clear(VisibilityChanges)
+	table.clear(ResizeChanges)
+	table.clear(ErrorChanges)
 
 	for _, trackData in ActiveTracks do
+		if FailedTracks[trackData.ID] then
+			continue
+		end
+
 		local success, result = pcall(
 			UpdateTrack,
 			trackData,
 			deltaTime,
-			cameraPosition,
-			lowQuality,
-			visibilityChanges,
-			resizeChanges
+			CameraPosition,
+			LowQuality,
+			VisibilityChanges,
+			ResizeChanges
 		)
 
 		if not success then
-			trackData.Output.Error = tostring(result)
-			trackData.Output.Version = math.abs(trackData.Output.Version or 0)
-			trackData.Output.Count = 0
+			FailedTracks[trackData.ID] = true
+			table.insert(ErrorChanges, {
+				ID = trackData.ID,
+				Message = tostring(result),
+			})
 		end
-	end
-
-	if #visibilityChanges == 0 and #resizeChanges == 0 then
-		return
 	end
 
 	task.synchronize()
 
-	for _, trackData in visibilityChanges do
-		ApplyVisibility(trackData)
+	for _, trackData in VisibilityChanges do
+		if TrackByID[trackData.ID] == trackData then
+			ApplyVisibility(trackData)
+		end
 	end
 
-	for _, resizeData in resizeChanges do
+	for _, resizeData in ResizeChanges do
 		local trackData = resizeData.TrackData
 		if TrackByID[trackData.ID] == trackData then
 			ResizeTreads(trackData, resizeData.RequiredCount)
 		end
 	end
+
+	for index = MoveCount + 1, PreviousMoveCount do
+		MoveParts[index] = nil
+		MoveCFrames[index] = nil
+	end
+
+	PreviousMoveCount = MoveCount
+
+	if MoveCount > 0 then
+		workspace:BulkMoveTo(
+			MoveParts,
+			MoveCFrames,
+			Enum.BulkMoveMode.FireCFrameChanged
+		)
+	end
+
+	if Output then
+		for _, errorData in ErrorChanges do
+			Output:Fire("TrackError", errorData.ID, "Update", errorData.Message)
+		end
+	end
 end
 
-function module.Init(context: SharedTable, tracksFolder: Folder)
+function module.Init(tracksFolder: Folder, output: BindableEvent)
 	if Connection then
 		return
 	end
 
-	Context = context
+	assert(RunService:IsClient(), "TrackRenderer is a client-side renderer")
+
 	TracksFolder = tracksFolder
+	Output = output
 	Connection = RunService.RenderStepped:ConnectParallel(UpdateTracks)
 end
 
-function module.AddTrack(ID: number, trackSettings, wheelParts: { Instance }, output: SharedTable)
+function module.UpdateContext(cameraPosition: Vector3?, lowQuality: boolean)
+	CameraPosition = cameraPosition
+	LowQuality = lowQuality
+end
+
+function module.AddTrack(
+	ID: number,
+	trackSettings: TypeDef.TrackSettings,
+	wheelParts: { Instance }
+): TypeDef.TrackData
 	assert(Connection, "Worker simulation is not initialized")
 	assert(not TrackByID[ID], "Track ID is already registered")
 
-	local trackData = {
+	local trackData: TypeDef.TrackData = {
 		ID = ID,
+
 		IsActive = false,
 		Speed = 0,
 		LODDistance = 100,
@@ -504,7 +549,6 @@ function module.AddTrack(ID: number, trackSettings, wheelParts: { Instance }, ou
 
 		TrackSettings = trackSettings,
 		TrackFolder = nil,
-		Output = output,
 
 		Variables = {
 			Offset = 0,
@@ -531,7 +575,7 @@ function module.AddTrack(ID: number, trackSettings, wheelParts: { Instance }, ou
 	return trackData
 end
 
-function module.UpdateData(data)
+function module.UpdateData(data: TypeDef.TrackUpdateData): boolean
 	assert(type(data) == "table", "UpdateData expects a table containing ID")
 	assert(type(data.ID) == "number", "UpdateData requires a numeric ID")
 
@@ -553,10 +597,11 @@ function module.UpdateData(data)
 	if data.ForceLOD ~= nil then
 		assert(type(data.ForceLOD) == "boolean", "ForceLOD must be a boolean")
 		trackData.ForceLOD = data.ForceLOD
+
 		if data.ForceLOD then
 			trackData.Variables.LodActivated = true
+			ApplyVisibility(trackData)
 		end
-		ApplyVisibility(trackData)
 	end
 
 	if data.IsActive ~= nil then
@@ -568,6 +613,7 @@ function module.UpdateData(data)
 end
 
 function module.Destroy(ID: number): boolean
+
 	local trackData = TrackByID[ID]
 	if not trackData then
 		return false
@@ -575,15 +621,12 @@ function module.Destroy(ID: number): boolean
 
 	RemoveActiveTrack(trackData)
 	TrackByID[ID] = nil
+	FailedTracks[ID] = nil
 
 	if trackData.TrackFolder then
 		trackData.TrackFolder:Destroy()
 		trackData.TrackFolder = nil
 	end
-
-	trackData.Output.Destroyed = true
-	trackData.Output.Count = 0
-	trackData.Output.Version = math.abs(trackData.Output.Version or 0) + 1
 
 	table.clear(trackData.Variables.Treads)
 	table.clear(trackData.Variables.LODParts)
@@ -595,6 +638,22 @@ function module.Destroy(ID: number): boolean
 	trackData._ActiveIndex = nil
 
 	return true
+end
+
+function module.DestroyAll()
+	if Connection then
+		Connection:Disconnect()
+		Connection = nil
+	end
+
+	local IDs = {}
+	for ID in TrackByID do
+		table.insert(IDs, ID)
+	end
+
+	for _, ID in IDs do
+		module.Destroy(ID)
+	end
 end
 
 return module
