@@ -299,7 +299,7 @@ function module.lerpthroughpoints(t: number, lengthtable: { Point }, totallength
 		local middle = math.floor((low + high) / 2)
 		local segmentEnd = lengthtable[middle][4] :: number
 
-		if segmentEnd < target then
+		if segmentEnd <= target then
 			low = middle + 1
 		else
 			high = middle
