@@ -1,8 +1,6 @@
 local module = {}
 
-export type Point = {
-	number | boolean | {BasePart? | vector}?
-}
+export type Point = { number, boolean, { BasePart | vector }, number? }
 
 export type PrePoint = {
 	vector | BasePart
@@ -128,7 +126,7 @@ function module.VectorToVector3(v: vector): Vector3
 	return Vector3.new(v.x, v.y, v.z)
 end
 
-function module.ReturnPoints(Wheels: { BasePart }): { PrePoint }
+function module.ReturnPoints(Wheels: { BasePart }, WheelTypes: { boolean }?): { PrePoint }
 	local Points: { PrePoint } = {}
 	local lastpos: vector? = nil
 	for index, wheel in ipairs(Wheels) do
@@ -138,8 +136,8 @@ function module.ReturnPoints(Wheels: { BasePart }): { PrePoint }
 		end
 
 		local nextwheel = Wheels[nextindex]
-		local Type = wheel.Name:split("_")
-		local nexttype = nextwheel.Name:split("_")
+		local hasType = if WheelTypes then WheelTypes[index] else wheel.Name:find("_", 1, true) ~= nil
+		local nextHasType = if WheelTypes then WheelTypes[nextindex] else nextwheel.Name:find("_", 1, true) ~= nil
 		local rightvector = wheel.CFrame.RightVector
 
 		local Pos1, Pos2 = module.GetExternalTangentPoint(
@@ -150,7 +148,7 @@ function module.ReturnPoints(Wheels: { BasePart }): { PrePoint }
 			module.Vector3ToVector(rightvector)
 		)
 
-		if Type[2] then
+		if hasType then
 			if lastpos then
 				Points[#Points + 1] = {
 					lastpos,
@@ -182,7 +180,7 @@ function module.ReturnPoints(Wheels: { BasePart }): { PrePoint }
 			end
 		end
 
-		if not nexttype[2] then
+		if not nextHasType then
 			table.insert(Points, { Pos2, wheel } :: PrePoint)
 		end
 		if index == #Wheels then
@@ -242,18 +240,17 @@ function module.getotallength(points: {PrePoint}): ({ Point }, number)
 			local v1 = vector.normalize(p1 - module.Vector3ToVector(wheel.Position))
 			local v2 = vector.normalize(p2 - module.Vector3ToVector(wheel.Position))
 
-			local angle = math.acos(vector.dot(v1, v2))
+			local angle = math.acos(math.clamp(vector.dot(v1, v2), -1, 1))
 			local arcLength = angle * raidus
+			if arcLength ~= arcLength then
+				arcLength = 0
+			end
 
 			local arcdata = {
 				arcLength,
 				true,
 				{wheel, p1, p2, nextwheel} :: {BasePart | vector},
 			} :: Point
-
-			if arcLength ~= arcLength then
-				arcLength = 0
-			end
 
 			totallength += arcLength
 			table.insert(legnthtable, arcdata)
@@ -280,49 +277,69 @@ function module.getotallength(points: {PrePoint}): ({ Point }, number)
 		end
     end
 
+    local cumulativeLength = 0
+    for _, segment in ipairs(legnthtable) do
+        cumulativeLength += segment[1] :: number
+        segment[4] = cumulativeLength
+    end
+
     return legnthtable, totallength
 end
 
-function module.lerpthroughpoints(t: number, lengthtable : {Point}, totallength: number): (Vector3, Vector3)
-    local target = t * totallength
+function module.lerpthroughpoints(t: number, lengthtable: { Point }, totallength: number): (Vector3, Vector3)
+	if #lengthtable == 0 or totallength <= 0 then
+		return Vector3.zero, Vector3.zero
+	end
 
-    local distance = 0
-    for i = 1, #lengthtable do
-        local length = lengthtable[i][1] :: number
-		local isacurve = lengthtable[i][2] :: boolean
-		local pointdata = lengthtable[i][3] :: {BasePart | vector}
-        if distance + length >= target then
-			local segmentT = (target - distance) / length
-			if isacurve then
-				local p1 = pointdata[2] :: vector
-				local p2 = pointdata[3] :: vector
-				local wheel = pointdata[1] :: BasePart
-				--local nextwheel = pointdata[4] :: BasePart
+	local target = (t % 1) * totallength
+	local low = 1
+	local high = #lengthtable
 
-				local radius = wheel.Size.Z / 2	
-				--local nextwheelradius = nextwheel.Size.Z / 2
+	while low < high do
+		local middle = math.floor((low + high) / 2)
+		local segmentEnd = lengthtable[middle][4] :: number
 
-				local arcPoint = module.CreateCircularArc(
-					module.Vector3ToVector(wheel.Position),
-					p1,
-					p2,
-					radius,
-					module.Vector3ToVector(wheel.CFrame.RightVector),
-					segmentT
-				)
-				
-				return module.VectorToVector3(arcPoint), wheel.CFrame.RightVector
-			else
-				local p1 = pointdata[1] :: vector
-				local p2 = pointdata[2] :: vector
-				local wheel = pointdata[3] :: BasePart
-				return p1:Lerp(p2 :: vector, segmentT), wheel.CFrame.RightVector
-			end
-        end
-        distance += length
-    end
-	
-    return  Vector3.zero, Vector3.zero
+		if segmentEnd < target then
+			low = middle + 1
+		else
+			high = middle
+		end
+	end
+
+	local segment = lengthtable[low]
+	local previousLength = if low > 1 then lengthtable[low - 1][4] :: number else 0
+	local segmentLength = segment[1] :: number
+	if segmentLength <= 1e-8 then
+		return Vector3.zero, Vector3.zero
+	end
+
+	local segmentT = math.clamp((target - previousLength) / segmentLength, 0, 1)
+	local isCurve = segment[2] :: boolean
+	local pointData = segment[3] :: { BasePart | vector }
+
+	if isCurve then
+		local p1 = pointData[2] :: vector
+		local p2 = pointData[3] :: vector
+		local wheel = pointData[1] :: BasePart
+		local radius = wheel.Size.Z / 2
+
+		local arcPoint = module.CreateCircularArc(
+			module.Vector3ToVector(wheel.Position),
+			p1,
+			p2,
+			radius,
+			module.Vector3ToVector(wheel.CFrame.RightVector),
+			segmentT
+		)
+
+		return module.VectorToVector3(arcPoint), wheel.CFrame.RightVector
+	end
+
+	local p1 = pointData[1] :: vector
+	local p2 = pointData[2] :: vector
+	local wheel = pointData[3] :: BasePart
+
+	return p1:Lerp(p2, segmentT), wheel.CFrame.RightVector
 end
 
 return module

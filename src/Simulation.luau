@@ -1,500 +1,455 @@
---[[
-	- Author: Mawin CK
-	- Date: 2026
-]]
-
 --!optimize 2
 --!native
 
--- Services
-local RS = game:GetService("RunService")
+local RunService = game:GetService("RunService")
 
--- Variables
+local Utils = require(script.Parent.Utils)
+
+local GetTotalLength = Utils.getotallength
+local LerpThroughPoints = Utils.lerpthroughpoints
+
+local module = {}
+
 local Connection: RBXScriptConnection? = nil
-local TrackObjects: {[number]: any} = {}
+local TracksFolder: Folder? = nil
 
-local Camera = workspace.CurrentCamera
+local NextID = 0
+local TrackByID = {}
+local ActiveTracks = {}
 
--- Folder
-local TracksFolder = workspace.Terrain:FindFirstChild("Tracks")
-if not TracksFolder then
-	TracksFolder = Instance.new("Folder")
-	TracksFolder.Parent = workspace.Terrain
-	TracksFolder.Name = "Tracks"
+local MoveParts = {}
+local MoveCFrames = {}
+local MoveCount = 0
+local PreviousMoveCount = 0
+
+local HIDDEN_CFRAME = CFrame.new(0, -50, 0)
+local LOD_LENGTH = 1
+local EPSILON = 1e-6
+
+local function GetTracksFolder(): Folder
+	if TracksFolder and TracksFolder.Parent then
+		return TracksFolder
+	end
+
+	local folder = workspace.Terrain:FindFirstChild("Tracks")
+	if folder and folder:IsA("Folder") then
+		TracksFolder = folder
+		return folder
+	end
+
+	folder = Instance.new("Folder")
+	folder.Name = "Tracks"
+	folder.Parent = workspace.Terrain
+
+	TracksFolder = folder
+	return folder
 end
 
--- Requires
-local Utils = require(script.Parent.Utils)
-local TypeDef = require(script.Parent.TypeDefinitions)
-
--- Local functions
-function InitTrackObject(TrackObject: TypeDef.TrackSettings, WheelParts: {BasePart})
-	local TrackFolder = TracksFolder:FindFirstChild(tostring(TrackObject.ID))
-	if not TrackFolder then
-		TrackFolder = Instance.new("Folder")
-		TrackFolder.Name = TrackObject.ID
-		TrackFolder.Parent = TracksFolder
+local function GetTrackRoot(trackInstance: Instance): BasePart
+	if trackInstance:IsA("BasePart") then
+		return trackInstance
 	end
 
-	for _, wheel in WheelParts do
-		if wheel:IsA("BasePart") then
-			if wheel.Name == "Main" then
-				TrackObject.Variables.MainPart = wheel
-				continue
-			end
-			local Names = wheel.Name:split("_")
-			local currentindex: number = tonumber(Names[1]) or error("nil")
-			TrackObject.Variables.Wheels[currentindex] = wheel
+	local main = trackInstance:FindFirstChild("Main", true)
+	assert(main and main:IsA("BasePart"), "Track models must contain a BasePart named 'Main'")
+
+	return main
+end
+
+local function GetVisualParts(trackInstance: Instance): { BasePart }
+	local parts = {}
+
+	if trackInstance:IsA("BasePart") then
+		parts[1] = trackInstance
+		return parts
+	end
+
+	for _, descendant in trackInstance:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			parts[#parts + 1] = descendant
 		end
 	end
 
-	if TrackObject.Variables.MainPart == nil then
-		error("missing: Main: BasePart")
+	return parts
+end
+
+local function SetPartsTransparency(parts: { BasePart }, transparency: number)
+	for _, part in parts do
+		part.Transparency = transparency
+	end
+end
+
+local function CreateTread(trackData, segment: number)
+	local settings = trackData.TrackSettings
+	local trackInstance = settings.TrackModel:Clone()
+
+	trackInstance.Name = "trackpart_" .. tostring(segment)
+	trackInstance.Parent = trackData.TrackFolder
+
+	local tread = {
+		Instance = trackInstance,
+		Root = GetTrackRoot(trackInstance),
+		VisualParts = GetVisualParts(trackInstance),
+
+		MiddleInstance = nil,
+		MiddleRoot = nil,
+		MiddleVisualParts = nil,
+	}
+
+	SetPartsTransparency(tread.VisualParts, 1)
+
+	if settings.MiddleTrack then
+		local middleInstance = settings.MiddleTrack:Clone()
+		middleInstance.Name = "middletrack_" .. tostring(segment)
+		middleInstance.Parent = trackData.TrackFolder
+
+		tread.MiddleInstance = middleInstance
+		tread.MiddleRoot = GetTrackRoot(middleInstance)
+		tread.MiddleVisualParts = GetVisualParts(middleInstance)
+
+		SetPartsTransparency(tread.MiddleVisualParts, 1)
 	end
 
-	local Points = Utils.ReturnPoints(TrackObject.Variables.Wheels)
-	local _, TotalLength = Utils.GetTotalLength(Points)
-	local NumberOfParts = math.ceil(TotalLength / TrackObject.TrackSettings.TrackLength)
+	return tread
+end
 
-	for segment = 1, NumberOfParts do
-		local TrackPart = TrackObject.TrackSettings.TrackModel
-		TrackPart = TrackPart:Clone() :: Model
-		TrackPart.Parent = TrackFolder
-		TrackPart.Name = "trackpart_" .. tostring(segment)
+local function DestroyTread(tread)
+	if tread.MiddleInstance then
+		tread.MiddleInstance:Destroy()
+	end
 
-		for _, v in TrackPart:GetDescendants() do
-			if v:IsA("BasePart") then
-				v.Transparency = 1
-			end
-		end
+	if tread.Instance then
+		tread.Instance:Destroy()
+	end
+end
 
-		TrackObject.variables.Treads[segment] = {
-			trackpart = TrackPart,
-		}
+local function ResizeTreads(trackData, requiredCount: number)
+	local treads = trackData.Variables.Treads
 
-		if TrackObject.track_settings.MiddleTrack then
-			local MiddleTrack = TrackObject.track_settings.MiddleTrack:Clone()
-			MiddleTrack.Parent = TrackFolder
-			MiddleTrack.Name = "middletrack_" .. tostring(segment)
-			TrackObject.variables.MiddleTracks[TrackPart] = MiddleTrack
-			for _, v in MiddleTrack:GetDescendants() do
-				if v:IsA("BasePart") then
-					v.Transparency = 1
-				end
-			end
+	while #treads < requiredCount do
+		local segment = #treads + 1
+		treads[segment] = CreateTread(trackData, segment)
+	end
+
+	while #treads > requiredCount do
+		local tread = treads[#treads]
+		DestroyTread(tread)
+		treads[#treads] = nil
+	end
+end
+
+local function ApplyVisibility(trackData)
+	local variables = trackData.Variables
+	local active = trackData.IsActive
+	local showDetailed = active and not variables.LodActivated
+	local showLOD = active and variables.LodActivated
+
+	for _, tread in variables.Treads do
+		SetPartsTransparency(tread.VisualParts, if showDetailed then 0 else 1)
+
+		if tread.MiddleVisualParts then
+			SetPartsTransparency(tread.MiddleVisualParts, if showDetailed then 0 else 1)
 		end
 	end
 
-	local lodlengthcurve = 1
-	--generate LOD parts
-	for i = 1, #Points - 1 do
-		local currentPoint = Points[i]
-		local nextpoint = Points[i + 1]
+	SetPartsTransparency(variables.LODParts, if showLOD then 0 else 1)
+end
+
+local function RemoveActiveTrack(trackData)
+	local index = trackData._ActiveIndex
+	if not index then
+		return
+	end
+
+	local lastIndex = #ActiveTracks
+	local lastTrack = ActiveTracks[lastIndex]
+
+	if index ~= lastIndex then
+		ActiveTracks[index] = lastTrack
+		lastTrack._ActiveIndex = index
+	end
+
+	ActiveTracks[lastIndex] = nil
+	trackData._ActiveIndex = nil
+end
+
+local function SetActive(trackData, enabled: boolean)
+	if trackData.IsActive == enabled then
+		return
+	end
+
+	trackData.IsActive = enabled
+
+	if enabled then
+		local index = #ActiveTracks + 1
+		ActiveTracks[index] = trackData
+		trackData._ActiveIndex = index
+	else
+		RemoveActiveTrack(trackData)
+	end
+
+	ApplyVisibility(trackData)
+end
+
+local function AppendMove(part: BasePart, targetCFrame: CFrame)
+	if not part.Parent then
+		return
+	end
+
+	MoveCount += 1
+	MoveParts[MoveCount] = part
+	MoveCFrames[MoveCount] = targetCFrame
+end
+
+local function CreateLODPart(trackData, targetCFrame: CFrame, length: number)
+	if length <= EPSILON then
+		return
+	end
+
+	local settings = trackData.TrackSettings
+	local mainPart = trackData.Variables.MainPart
+
+	local lodPart = Utils.CreatePart()
+	lodPart.Name = "lodtrack_" .. tostring(#trackData.Variables.LODParts + 1)
+	lodPart.CFrame = targetCFrame
+	lodPart.Size = Vector3.new(
+		settings.LowDetailPartHeight or 1,
+		settings.LowDetailPartWidth or 1,
+		length
+	)
+	lodPart.Parent = trackData.TrackFolder
+
+	Utils.WeldConstaint(lodPart, mainPart)
+	trackData.Variables.LODParts[#trackData.Variables.LODParts + 1] = lodPart
+end
+
+local function BuildLODParts(trackData, points)
+	local mainPart = trackData.Variables.MainPart
+
+	for index = 1, #points - 1 do
+		local currentPoint = points[index]
+		local nextPoint = points[index + 1]
 
 		if #currentPoint > 2 then
-			local p1: vector = currentPoint[1] :: vector
-			local p2: vector = currentPoint[2] :: vector
-			local wheel: BasePart = currentPoint[3] :: BasePart
+			local p1: vector = currentPoint[1]
+			local p2: vector = currentPoint[2]
+			local wheel: BasePart = currentPoint[3]
 			local radius = wheel.Size.Z / 2
-			local v1 = vector.normalize(p1 - Utils.Vector3ToVector(wheel.Position))
-			local v2 = vector.normalize(p2 - Utils.Vector3ToVector(wheel.Position))
-			local angle = math.acos(vector.dot(v1, v2))
+			local center = Utils.Vector3ToVector(wheel.Position)
+			local lookVector = Utils.Vector3ToVector(wheel.CFrame.RightVector)
+
+			local v1 = vector.normalize(p1 - center)
+			local v2 = vector.normalize(p2 - center)
+			local angle = math.acos(math.clamp(vector.dot(v1, v2), -1, 1))
 			local arcLength = angle * radius
-			local numberofpartscurve = math.ceil(arcLength / lodlengthcurve)
-			for segment = 1, numberofpartscurve do
-				local t1 = (segment - 1) / numberofpartscurve
-				local t2 = segment / numberofpartscurve
-				local pos1 = Utils.CreateCircularArc(
-					Utils.Vector3ToVector(wheel.Position),
-					p1,
-					p2,
-					radius,
-					Utils.Vector3ToVector(wheel.CFrame.RightVector),
-					t1
-				)
-				local pos2 = Utils.CreateCircularArc(
-					Utils.Vector3ToVector(wheel.Position),
-					p1,
-					p2,
-					radius,
-					Utils.Vector3ToVector(wheel.CFrame.RightVector),
-					t2
-				)
+			local segmentCount = math.ceil(arcLength / LOD_LENGTH)
+
+			for segment = 1, segmentCount do
+				local t1 = (segment - 1) / segmentCount
+				local t2 = segment / segmentCount
+
+				local pos1 = Utils.CreateCircularArc(center, p1, p2, radius, lookVector, t1)
+				local pos2 = Utils.CreateCircularArc(center, p1, p2, radius, lookVector, t2)
 
 				local midpoint = (pos1 + pos2) / 2
-				local targetcf = CFrame.lookAt(
+				local targetCFrame = CFrame.lookAt(
 					Utils.VectorToVector3(midpoint),
 					Utils.VectorToVector3(pos2),
 					wheel.CFrame.RightVector
 				)
-				local LODPart = Utils.createpart() :: BasePart
-				LODPart.Parent = workspace.Terrain
-				LODPart.CFrame = targetcf
-				LODPart.Size = Vector3.new(
-					TrackObject.track_settings.LowDetailPartHeight :: number,
-					TrackObject.track_settings.LowDetailPartWidth :: number,
-					lodlengthcurve
+
+				CreateLODPart(trackData, targetCFrame, vector.magnitude(pos2 - pos1))
+			end
+
+			local lineEnd: vector = nextPoint[1]
+			local lineLength = vector.magnitude(p2 - lineEnd)
+
+			if lineLength > EPSILON then
+				local midpoint = (p2 + lineEnd) / 2
+				local targetCFrame = CFrame.lookAt(
+					Utils.VectorToVector3(midpoint),
+					Utils.VectorToVector3(lineEnd),
+					wheel.CFrame.RightVector
 				)
-				Utils.weldconstaint(LODPart, TrackObject.variables.MainPart :: BasePart)
-				table.insert(TrackObject.variables.LODParts, LODPart)
-			end
 
-			local pos2 = nextpoint[1] :: vector
-			local midpoint = (p2 + pos2) / 2
-			local targetcf =
-				CFrame.lookAt(Utils.VectorToVector3(midpoint), Utils.VectorToVector3(pos2), wheel.CFrame.RightVector)
-			local LODPart = Utils.createpart() :: BasePart
-			LODPart.Parent = workspace.Terrain
-			LODPart.CFrame = targetcf
-			LODPart.Size = Vector3.new(
-				TrackObject.track_settings.LowDetailPartHeight :: number,
-				TrackObject.track_settings.LowDetailPartWidth :: number,
-				vector.magnitude(p2 - pos2)
-			)
-			Utils.weldconstaint(LODPart, TrackObject.variables.MainPart :: BasePart)
-			table.insert(TrackObject.variables.LODParts, LODPart)
-		else
-			local p1 = currentPoint[1] :: vector
-			local wheel = currentPoint[2] :: BasePart
-
-			local pos2 = nextpoint[1] :: vector
-			local midpoint = (p1 + pos2) / 2
-			local targetcf =
-				CFrame.lookAt(Utils.VectorToVector3(midpoint), Utils.VectorToVector3(pos2), wheel.CFrame.RightVector)
-			local LODPart = Utils.createpart() :: BasePart
-			LODPart.Parent = workspace.Terrain
-			LODPart.CFrame = targetcf
-			LODPart.Size = Vector3.new(
-				TrackObject.track_settings.LowDetailPartHeight :: number,
-				TrackObject.track_settings.LowDetailPartWidth :: number,
-				vector.magnitude(p1 - pos2)
-			)
-			Utils.weldconstaint(LODPart, TrackObject.variables.MainPart :: BasePart)
-			table.insert(TrackObject.variables.LODParts, LODPart)
-		end
-	end
-end
-
-function Update(dt: number, parallel: boolean)
-	local temp: any = {}
-
-	local bulkmove: { Parts: { BasePart }, CFrames: { CFrame } } = {
-		Parts = {},
-		CFrames = {},
-	}
-
-	local bulkmove_middletread: { Parts: { BasePart }, CFrames: { CFrame } } = {
-		Parts = {},
-		CFrames = {},
-	}
-
-	if TrackObject.IsActive == true then
-		local CameraPosition = Camera.CFrame.Position
-		local distance = (CameraPosition - TrackObject.variables.MainPart.Position).Magnitude
-		local currentGraphicsLevel = UserSettings().GameSettings.SavedQualityLevel
-		if distance > TrackObject.LODDistance or currentGraphicsLevel == Enum.SavedQualitySetting.QualityLevel1 then
-			if not TrackObject.variables.LodActivated then
-				TrackObject.variables.LodActivated = true
-
-				for _, lodtread in ipairs(TrackObject.variables.LODParts) do
-					temp[lodtread] = 0
-				end
-
-				if TrackObject.track_settings.MiddleTrack then
-					for tread: any, middletread in pairs(TrackObject.variables.MiddleTracks) do
-						if TrackObject.variables.IsAModel then
-							table.insert(bulkmove.Parts, tread.Main :: BasePart)
-						else
-							table.insert(bulkmove.Parts, tread :: BasePart)
-						end
-						table.insert(bulkmove.CFrames, CFrame.new(0, -50, 0))
-
-						table.insert(bulkmove.Parts, middletread.Main :: BasePart)
-						table.insert(bulkmove.CFrames, CFrame.new(0, -50, 0))
-					end
-				else
-					for _, tread: { trackpart: Model | string | BasePart } in ipairs(TrackObject.variables.Treads) do
-						if TrackObject.variables.IsAModel then
-							local model = tread.trackpart :: any
-							table.insert(bulkmove.Parts, model.Main :: BasePart)
-						else
-							table.insert(bulkmove.Parts, tread.trackpart :: BasePart)
-						end
-						table.insert(bulkmove.CFrames, CFrame.new(0, -50, 0))
-					end
-				end
+				CreateLODPart(trackData, targetCFrame, lineLength)
 			end
 		else
-			if TrackObject.variables.LodActivated then
-				TrackObject.variables.LodActivated = false
+			local p1: vector = currentPoint[1]
+			local wheel: BasePart = currentPoint[2]
+			local p2: vector = nextPoint[1]
+			local lineLength = vector.magnitude(p1 - p2)
 
-				for _, lodtread in ipairs(TrackObject.variables.LODParts) do
-					temp[lodtread] = 1
-				end
+			if lineLength > EPSILON then
+				local midpoint = (p1 + p2) / 2
+				local targetCFrame = CFrame.lookAt(
+					Utils.VectorToVector3(midpoint),
+					Utils.VectorToVector3(p2),
+					wheel.CFrame.RightVector
+				)
+
+				CreateLODPart(trackData, targetCFrame, lineLength)
 			end
 		end
-
-		if not TrackObject.variables.LodActivated then
-			local Points = Utils.returnpoints(TrackObject.variables.Wheels)
-			local lengthtable, totallength = Utils.GetTotalLength(Points)
-
-			local numberofparts = math.ceil(totallength / TrackObject.track_settings.TrackLength)
-			local difference = numberofparts - #TrackObject.variables.Treads
-			local speed = (TrackObject.Speed :: number * dt) / totallength
-			TrackObject.variables.offset = (TrackObject.variables.offset :: number + speed :: number) % 1
-
-			if difference >= 1 then
-				for _ = 1, difference do
-					local data = {
-						trackpart = "create",
-					}
-					table.insert(TrackObject.variables.Treads, data)
-				end
-			elseif difference <= -1 then
-				local partstodelete = math.abs(difference)
-				for _ = 1, partstodelete do
-					local tread = TrackObject.variables.Treads[#TrackObject.variables.Treads]
-					temp[tread.trackpart] = { "destroy", #TrackObject.variables.Treads } :: { string | number }
-					table.remove(TrackObject.variables.Treads, #TrackObject.variables.Treads)
-				end
-			end
-
-			for segment, tread: { trackpart: Model | string | BasePart } in ipairs(TrackObject.variables.Treads) do
-				local t1 = (((segment - 1) / numberofparts) + TrackObject.variables.offset) % 1
-				local t2 = ((segment / numberofparts) + TrackObject.variables.offset) % 1
-
-				local Pos1, Face = Utils.lerpthroughpoints(t1, lengthtable, totallength)
-				local Pos2 = Utils.lerpthroughpoints(t2, lengthtable, totallength)
-
-				local midpoint = (Pos1 + Pos2) / 2
-				local targetCF = CFrame.lookAt(midpoint, Pos2, Face)
-				if typeof(tread.trackpart) ~= "string" then
-					if TrackObject.variables.IsAModel then
-						local model = tread.trackpart :: any
-						table.insert(bulkmove.Parts, model.Main :: BasePart)
-					elseif typeof(tread.trackpart) == "string" and tread.trackpart == "create" then
-						local part = tread.trackpart :: BasePart
-						table.insert(bulkmove.Parts, part :: BasePart)
-					end
-
-					if TrackObject.track_settings.MiddleTrack then
-						local t3 = ((((segment + 1) % numberofparts) / numberofparts) + TrackObject.variables.offset) % 1
-						local Pos3, Face2 = Utils.lerpthroughpoints(t3, lengthtable, totallength)
-
-						local midpoint2 = (Pos2 + Pos3) / 2
-						local middlepoint = (midpoint + midpoint2) / 2
-
-						local middlecf = CFrame.lookAt(middlepoint, Pos3, Face2)
-						local middletrack = TrackObject.variables.MiddleTracks[tread.trackpart]
-
-						table.insert(bulkmove_middletread.Parts, middletrack.Main)
-						table.insert(bulkmove_middletread.CFrames, middlecf)
-					end
-				else
-					if not TrackObject.track_settings.MiddleTrack then
-						table.insert(temp, { targetCF, segment }:: { CFrame | number })
-					else
-						local t3 = ((((segment + 1) % numberofparts) / numberofparts) + TrackObject.variables.offset) % 1
-						local Pos3, Face2 = Utils.lerpthroughpoints(t3, lengthtable, totallength)
-
-						local midpoint2 = (Pos2 + Pos3) / 2
-						local middlepoint = (midpoint + midpoint2) / 2
-						temp[tread.trackpart] =
-							{ targetCF, segment, { middlepoint, Pos3, Face2 } } :: { CFrame | number | { Vector3 } }
-					end
-				end
-				table.insert(bulkmove.CFrames, targetCF)
-			end
-		end
-	end
-
-	for value, data in pairs(temp) do
-		if typeof(data) == "table" then
-			if typeof(data[1]) == "CFrame" then
-				local segment = data[2] :: number
-				local middlecf = data[3] :: { Vector3 }
-
-				local TrackPart = TrackObject.track_settings.TrackModel:Clone() :: any
-				TrackPart.Parent = TracksFolder
-				TrackPart.Name = "trackpart_" .. tostring(segment)
-
-				if TrackObject.track_settings.MiddleTrack then
-					local MiddleTrack = TrackObject.track_settings.MiddleTrack:Clone()
-					MiddleTrack.Parent = TracksFolder
-					MiddleTrack.Name = "middletrack_" .. tostring(segment)
-					TrackObject.variables.MiddleTracks[TrackPart] = MiddleTrack
-					table.insert(bulkmove_middletread.Parts, MiddleTrack.Main :: BasePart)
-					table.insert(bulkmove_middletread.CFrames, CFrame.lookAt(middlecf[1], middlecf[2], middlecf[3]))
-				end
-
-				if TrackObject.variables.IsAModel then
-					local model = TrackPart :: any
-					table.insert(bulkmove.Parts, model.Main :: BasePart)
-				else
-					table.insert(bulkmove.Parts, TrackPart :: BasePart)
-				end
-
-				local treadlist = TrackObject.variables.Treads
-				treadlist[segment].trackpart = TrackPart
-			elseif typeof(data[1]) == "string" then
-				if data[1] == "destroy" then
-					if typeof(value) ~= "string" then
-						value:Destroy()
-						if TrackObject.variables.MiddleTracks[value] then
-							local middletrack = TrackObject.variables.MiddleTracks[value]
-							middletrack:Destroy()
-						end
-					else
-						table.remove(TrackObject.variables.Treads, data[2])
-					end
-				end
-			end
-		elseif typeof(data) == "number" then
-			value.Transparency = data
-		end
-	end
-
-	if #bulkmove.CFrames == #bulkmove.Parts then
-		workspace:BulkMoveTo(bulkmove.Parts, bulkmove.CFrames, Enum.BulkMoveMode.FireCFrameChanged)
-	end
-
-	if #bulkmove_middletread.CFrames == #bulkmove_middletread.Parts then
-		workspace:BulkMoveTo(
-			bulkmove_middletread.Parts,
-			bulkmove_middletread.CFrames,
-			Enum.BulkMoveMode.FireCFrameChanged
-		)
 	end
 end
 
--- Module
-local module = {}
+local function GetWheelData(wheelParts: { Instance })
+	local wheelSlots = {}
+	local mainPart = nil
+	local maxIndex = 0
 
-function module.AddTrack(TrackSettings: TypeDef.TrackSettings, WheelParts: {BasePart})
-	local object = {
-		IsActive = false,
-		Speed = 0,
-		LODDistance = 100,
-		TrackSettings = TrackSettings,
-		Event = nil :: RBXScriptConnection?,
-		Variables = {
-			IsAModel = false,
-			offset = 0,
-			Wheels = {},
-			Treads = {},
-			MiddleTracks = {},
-			MainPart = nil :: BasePart?,
-			LODParts = {},
-			LodActivated = false,
-		},
-	}
+	for _, wheel in wheelParts do
+		if not wheel:IsA("BasePart") then
+			continue
+		end
 
-	if TrackSettings.TrackModel then
-		object.Variables.IsAModel = TrackSettings.TrackModel:IsA("Model")
+		if wheel.Name == "Main" then
+			mainPart = wheel
+			continue
+		end
+
+		local index = tonumber(wheel.Name:match("^(%d+)"))
+		assert(index and index >= 1, "Wheel names must start with a positive index, for example '1_Idler'")
+
+		assert(not wheelSlots[index], "Duplicate wheel index: " .. tostring(index))
+		wheelSlots[index] = wheel
+		maxIndex = math.max(maxIndex, index)
 	end
 
-	InitTrackObject(object, WheelParts)
-	return object
+	assert(mainPart, "Missing 'Main' BasePart")
+	assert(maxIndex >= 2, "At least two indexed wheel parts are required")
+
+	local wheels = table.create(maxIndex)
+	local wheelTypes = table.create(maxIndex)
+
+	for index = 1, maxIndex do
+		local wheel = wheelSlots[index]
+		assert(wheel, "Missing wheel index: " .. tostring(index))
+
+		wheels[index] = wheel
+		wheelTypes[index] = wheel.Name:find("_", 1, true) ~= nil
+	end
+
+	return mainPart, wheels, wheelTypes
 end
 
-function module.UpdataData(data: any)
-	local TrackObject = TrackObjects[data.ID]
+local function InitializeTrackData(trackData, wheelParts: { Instance })
+	local settings = trackData.TrackSettings
+	assert(settings.TrackModel, "TrackSettings.TrackModel is required")
+	assert(settings.TrackLength and settings.TrackLength > 0, "TrackSettings.TrackLength must be greater than zero")
 
-	if not TrackObject then
+	local mainPart, wheels, wheelTypes = GetWheelData(wheelParts)
+
+	local variables = trackData.Variables
+	variables.MainPart = mainPart
+	variables.Wheels = wheels
+	variables.WheelTypes = wheelTypes
+	variables.IsAModel = settings.TrackModel:IsA("Model")
+
+	local trackFolder = Instance.new("Folder")
+	trackFolder.Name = tostring(trackData.ID)
+	trackFolder.Parent = GetTracksFolder()
+	trackData.TrackFolder = trackFolder
+
+	local points = Utils.ReturnPoints(wheels, wheelTypes)
+	local _, totalLength = GetTotalLength(points)
+
+	assert(totalLength > EPSILON, "Calculated track path length must be greater than zero")
+
+	local numberOfParts = math.max(1, math.ceil(totalLength / settings.TrackLength))
+	ResizeTreads(trackData, numberOfParts)
+	BuildLODParts(trackData, points)
+end
+
+local function UpdateTrack(trackData, deltaTime: number, cameraPosition: Vector3?, lowQuality: boolean)
+	local variables = trackData.Variables
+	local mainPart = variables.MainPart
+
+	if not mainPart or not mainPart.Parent then
 		return
 	end
 
-	for name, value in data do
-		if TrackObject[name] ~= nil then
-			TrackObject[name] = value
-		end
+	local useLOD = lowQuality
+
+	if not useLOD and cameraPosition then
+		local difference = cameraPosition - mainPart.Position
+		useLOD = difference:Dot(difference) > trackData.LODDistance * trackData.LODDistance
 	end
 
-	if TrackObject.IsActive == true then
-		if TrackObject.Variables.LodActivated then
-			for _, lodtread in TrackObject.Variables.LODParts do
-				lodtread.Transparency = 0
-			end
-		end
+	if useLOD ~= variables.LodActivated then
+		variables.LodActivated = useLOD
+		ApplyVisibility(trackData)
+	end
 
-		for _, tread in TrackObject.Variables.Treads do
-			local TrackPart = tread.TrackPart
-			if typeof(TrackPart) ~= "string" then
-				if TrackPart:IsA("Model") then
-					for _, parts in ipairs(TrackPart:GetDescendants()) do
-						if parts:IsA("BasePart") then
-							parts.Transparency = 0
-						end
-					end
-				else
-					TrackPart.Transparency = 0
-				end
-			end
-		end
-		if TrackObject.track_settings.MiddleTrack then
-			for _, middletrack in pairs(TrackObject.variables.MiddleTracks) do
-				for _, parts in ipairs(middletrack:GetDescendants()) do
-					if parts:IsA("BasePart") then
-						parts.Transparency = 0
-					end
-				end
-			end
-		end
-	else
-		for _, lodtread in ipairs(TrackObject.variables.LODParts) do
-			lodtread.Transparency = 1
-		end
-		for _, tread in ipairs(TrackObject.variables.Treads) do
-			local trackpart = tread.trackpart
-			if typeof(trackpart) ~= "string" then
-				if trackpart:IsA("Model") then
-					for _, parts in ipairs(trackpart:GetDescendants()) do
-						if parts:IsA("BasePart") then
-							parts.Transparency = 1
-						end
-					end
-				else
-					trackpart.Transparency = 1
-				end
-			end
-		end
+	if useLOD then
+		return
+	end
 
-		if TrackObject.track_settings.MiddleTrack then
-			for _, middletrack in pairs(TrackObject.variables.MiddleTracks) do
-				for _, parts in ipairs(middletrack:GetDescendants()) do
-					if parts:IsA("BasePart") then
-						parts.Transparency = 1
-					end
-				end
-			end
+	local points = Utils.ReturnPoints(variables.Wheels, variables.WheelTypes)
+	local lengthTable, totalLength = GetTotalLength(points)
+
+	if totalLength <= EPSILON then
+		return
+	end
+
+	local settings = trackData.TrackSettings
+	local numberOfParts = math.max(1, math.ceil(totalLength / settings.TrackLength))
+
+	ResizeTreads(trackData, numberOfParts)
+
+	variables.Offset = (variables.Offset + (trackData.Speed * deltaTime) / totalLength) % 1
+
+	for segment, tread in variables.Treads do
+		local t1 = (((segment - 1) / numberOfParts) + variables.Offset) % 1
+		local t2 = ((segment / numberOfParts) + variables.Offset) % 1
+
+		local pos1, face = LerpThroughPoints(t1, lengthTable, totalLength)
+		local pos2 = LerpThroughPoints(t2, lengthTable, totalLength)
+
+		local midpoint = (pos1 + pos2) / 2
+		local targetCFrame = CFrame.lookAt(midpoint, pos2, face)
+
+		AppendMove(tread.Root, targetCFrame)
+
+		if tread.MiddleRoot then
+			local t3 = ((segment + 1) / numberOfParts + variables.Offset) % 1
+			local pos3, face3 = LerpThroughPoints(t3, lengthTable, totalLength)
+
+			local midpoint2 = (pos2 + pos3) / 2
+			local middlePoint = (midpoint + midpoint2) / 2
+			local middleCFrame = CFrame.lookAt(middlePoint, pos3, face3)
+
+			AppendMove(tread.MiddleRoot, middleCFrame)
 		end
 	end
 end
 
-function trackclass:destroy()
-	for _, v in pairs(TrackObject.variables.Treads) do
-		if v.trackpart then
-			if typeof(v.trackpart) ~= "string" then
-				v.trackpart:Destroy()
-			end
-		end
+local function UpdateTracks(deltaTime: number)
+	MoveCount = 0
+
+	local camera = workspace.CurrentCamera
+	local cameraPosition = if camera then camera.CFrame.Position else nil
+	local lowQuality = UserSettings().GameSettings.SavedQualityLevel == Enum.SavedQualitySetting.QualityLevel1
+
+	for _, trackData in ActiveTracks do
+		UpdateTrack(trackData, deltaTime, cameraPosition, lowQuality)
 	end
 
-	for _, v in pairs(TrackObject.variables.MiddleTracks) do
-		if v then
-			v:Destroy()
-		end
+	for index = MoveCount + 1, PreviousMoveCount do
+		MoveParts[index] = nil
+		MoveCFrames[index] = nil
 	end
 
-	for _, lodpart in ipairs(TrackObject.variables.LODParts) do
-		if lodpart then
-			lodpart:Destroy()
-		end
-	end
-	table.clear(TrackObject.variables.Treads)
-	table.clear(TrackObject.variables.MiddleTracks)
-	table.clear(TrackObject.variables.LODParts)
+	PreviousMoveCount = MoveCount
 
+	if MoveCount > 0 then
+		workspace:BulkMoveTo(
+			MoveParts,
+			MoveCFrames,
+			Enum.BulkMoveMode.FireCFrameChanged
+		)
+	end
 end
 
 function module.Init()
@@ -502,9 +457,107 @@ function module.Init()
 		return
 	end
 
-	Connection = RS.RenderStepped:Connect(function()
+	assert(RunService:IsClient(), "TrackRenderer is a client-side renderer")
 
-	end)
+	GetTracksFolder()
+	Connection = RunService.RenderStepped:Connect(UpdateTracks)
+end
+
+function module.AddTrack(trackSettings, wheelParts: { Instance })
+	assert(Connection, "Call TrackRenderer.Init() before creating tracks")
+
+	NextID += 1
+
+	local trackData = {
+		ID = NextID,
+
+		IsActive = false,
+		Speed = 0,
+		LODDistance = 100,
+
+		TrackSettings = trackSettings,
+		TrackFolder = nil,
+
+		Variables = {
+			Offset = 0,
+			Wheels = {},
+			WheelTypes = {},
+			Treads = {},
+			LODParts = {},
+			MainPart = nil,
+			IsAModel = false,
+			LodActivated = false,
+		},
+
+		_ActiveIndex = nil,
+	}
+
+	local success, result = pcall(InitializeTrackData, trackData, wheelParts)
+	if not success then
+		if trackData.TrackFolder then
+			trackData.TrackFolder:Destroy()
+		end
+		error(result, 2)
+	end
+
+	TrackByID[trackData.ID] = trackData
+	return trackData
+end
+
+function module.UpdateData(data)
+	assert(type(data) == "table", "UpdateData expects a table containing ID")
+	assert(type(data.ID) == "number", "UpdateData requires a numeric ID")
+
+	local trackData = TrackByID[data.ID]
+	if not trackData then
+		return false
+	end
+
+	if data.Speed ~= nil then
+		assert(type(data.Speed) == "number", "Speed must be a number")
+		trackData.Speed = data.Speed
+	end
+
+	if data.LODDistance ~= nil then
+		assert(type(data.LODDistance) == "number", "LODDistance must be a number")
+		trackData.LODDistance = data.LODDistance
+	end
+
+	if data.IsActive ~= nil then
+		assert(type(data.IsActive) == "boolean", "IsActive must be a boolean")
+		SetActive(trackData, data.IsActive)
+	end
+
+	return true
+end
+
+function module.Destroy(trackOrID)
+	local ID = if type(trackOrID) == "table" then trackOrID.ID else trackOrID
+	assert(type(ID) == "number", "Destroy expects a track data table or numeric ID")
+
+	local trackData = TrackByID[ID]
+	if not trackData then
+		return false
+	end
+
+	RemoveActiveTrack(trackData)
+	TrackByID[ID] = nil
+
+	if trackData.TrackFolder then
+		trackData.TrackFolder:Destroy()
+		trackData.TrackFolder = nil
+	end
+
+	table.clear(trackData.Variables.Treads)
+	table.clear(trackData.Variables.LODParts)
+	table.clear(trackData.Variables.Wheels)
+	table.clear(trackData.Variables.WheelTypes)
+
+	trackData.Variables.MainPart = nil
+	trackData.IsActive = false
+	trackData._ActiveIndex = nil
+
+	return true
 end
 
 return module
