@@ -1,6 +1,6 @@
 local module = {}
 
-export type Point = { number, boolean, { BasePart | vector }, number? }
+export type Point = { [number]: number | boolean | { BasePart | vector } }
 
 export type PrePoint = {
 	vector | BasePart
