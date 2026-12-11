@@ -28,7 +28,7 @@ The simulation mode cannot be changed while initialized. Call `TrackRenderer.Dei
 
 ### `TrackRenderer.Deinit()`
 
-Stops the simulation, destroys all generated track instances, and releases the worker pool in Parallel mode. You can call `Init()` again afterward with either simulation mode.
+Stops the simulation, destroys all generated track instances, and releases the worker pool in Parallel mode. In Parallel mode it waits for VMsDispatcher to remove its worker Actors before returning, so a new simulation can be initialized without overlapping the previous workers. You can call `Init()` again afterward with either simulation mode.
 
 ## TrackSettings
 
