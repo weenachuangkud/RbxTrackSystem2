@@ -24,7 +24,11 @@ TrackRenderer.Init({
 | `SimulationMode` | `"Serial" \| "Parallel"` | `"Serial"` | Selects the simulation implementation. |
 | `WorkerCount` | `number?` | `4` | Number of Actor workers in Parallel mode. Must be a positive integer. |
 
-The simulation mode cannot be changed after initialization. Calling `Init()` again with no settings, or with the same mode, is safe.
+The simulation mode cannot be changed while initialized. Call `TrackRenderer.Deinit()` before switching modes. Calling `Init()` again with no settings, or with the same mode, is safe.
+
+### `TrackRenderer.Deinit()`
+
+Stops the simulation, destroys all generated track instances, and releases the worker pool in Parallel mode. You can call `Init()` again afterward with either simulation mode.
 
 ## TrackSettings
 
