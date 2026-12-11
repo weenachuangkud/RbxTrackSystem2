@@ -8,7 +8,7 @@ RbxTrackSystem2 renders tank tracks on the client. Its public API uses one share
 
 Require the same ModuleScript from your client scripts and initialize the renderer once. Create as many track records as you need after initialization.
 
-`lua
+```lua
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TrackRenderer = require(ReplicatedStorage.Modules.TrackRenderer)
 
@@ -44,7 +44,7 @@ TrackRenderer.UpdateData({
 
 -- Destroy the track and its generated instances.
 TrackRenderer.Destroy(track)
-`
+```
 
 All public functions are module-level functions. Call them with dot syntax, not colon syntax.
 
