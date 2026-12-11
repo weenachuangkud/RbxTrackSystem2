@@ -22,7 +22,6 @@ local MoveCFrames = {}
 local MoveCount = 0
 local PreviousMoveCount = 0
 
-local HIDDEN_CFRAME = CFrame.new(0, -50, 0)
 local LOD_LENGTH = 1
 local EPSILON = 1e-6
 
@@ -96,7 +95,8 @@ local function CreateTread(trackData, segment: number)
 		MiddleVisualParts = nil,
 	}
 
-	SetPartsTransparency(tread.VisualParts, 1)
+	local detailedVisible = trackData.IsActive and not trackData.Variables.LodActivated
+	SetPartsTransparency(tread.VisualParts, if detailedVisible then 0 else 1)
 
 	if settings.MiddleTrack then
 		local middleInstance = settings.MiddleTrack:Clone()
@@ -107,7 +107,7 @@ local function CreateTread(trackData, segment: number)
 		tread.MiddleRoot = GetTrackRoot(middleInstance)
 		tread.MiddleVisualParts = GetVisualParts(middleInstance)
 
-		SetPartsTransparency(tread.MiddleVisualParts, 1)
+		SetPartsTransparency(tread.MiddleVisualParts, if detailedVisible then 0 else 1)
 	end
 
 	return tread
@@ -174,7 +174,9 @@ local function RemoveActiveTrack(trackData)
 end
 
 local function SetActive(trackData, enabled: boolean)
-	if trackData.IsActive == enabled then
+	local isRegistered = trackData._ActiveIndex ~= nil
+	if isRegistered == enabled then
+		trackData.IsActive = enabled
 		return
 	end
 
@@ -224,8 +226,6 @@ local function CreateLODPart(trackData, targetCFrame: CFrame, length: number)
 end
 
 local function BuildLODParts(trackData, points)
-	local mainPart = trackData.Variables.MainPart
-
 	for index = 1, #points - 1 do
 		local currentPoint = points[index]
 		local nextPoint = points[index + 1]
