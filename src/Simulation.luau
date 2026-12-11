@@ -370,7 +370,7 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 		return
 	end
 
-	local useLOD = lowQuality
+	local useLOD = trackData.ForceLOD or lowQuality
 
 	if not useLOD and cameraPosition then
 		local difference = cameraPosition - mainPart.Position
@@ -474,6 +474,7 @@ function module.AddTrack(trackSettings: TypeDef.TrackSettings, wheelParts: { Ins
 		IsActive = false,
 		Speed = 0,
 		LODDistance = 100,
+		ForceLOD = false,
 
 		TrackSettings = trackSettings,
 		TrackFolder = nil,
@@ -522,6 +523,11 @@ function module.UpdateData(data: TypeDef.TrackUpdateData): boolean
 		trackData.LODDistance = data.LODDistance
 	end
 
+	if data.ForceLOD ~= nil then
+		assert(type(data.ForceLOD) == "boolean", "ForceLOD must be a boolean")
+		trackData.ForceLOD = data.ForceLOD
+	end
+
 	if data.IsActive ~= nil then
 		assert(type(data.IsActive) == "boolean", "IsActive must be a boolean")
 		SetActive(trackData, data.IsActive)
@@ -530,7 +536,7 @@ function module.UpdateData(data: TypeDef.TrackUpdateData): boolean
 	return true
 end
 
-function module.Destroy(trackDataOrID: TypeDef.TrackData | number): boolean
+function module.Destroy(trackDataOrID: TypeDef.TrackHandle | number): boolean
 	local ID: number = if type(trackDataOrID) == "table" then trackDataOrID.ID else trackDataOrID
 
 	local trackData = TrackByID[ID]
