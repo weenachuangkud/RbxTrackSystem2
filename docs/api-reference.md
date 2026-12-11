@@ -137,8 +137,10 @@ Returns `true` if the track was registered, otherwise `false`.
 
 Parallel mode creates a fixed pool of Actor workers and assigns each new track to one worker using round-robin assignment. Each worker owns its local track records and active-track array.
 
-Workers calculate tread CFrames in parallel and publish them through per-track SharedTables. The coordinator keeps the BasePart references and applies the resulting transforms using one serial `BulkMoveTo()` call.
+The worker pool is created through the bundled VMsDispatcher module. Tracks are assigned to workers in round-robin order, and the public API keeps an ID-to-worker mapping so updates and destruction return to the worker that owns each track.
 
-Track creation, destruction, and visibility changes run in serial worker message handlers. Track updates are dispatched asynchronously in Parallel mode. The returned boolean from `UpdateData()` confirms that the track ID is known and the command was dispatched; it does not confirm that the worker has already applied it.
+Each worker keeps its own `TrackByID` registry, dense `ActiveTracks` array, and movement buffers. It calculates tread CFrames in parallel, synchronizes, then applies its own `BulkMoveTo()` batch. Camera position and graphics quality are sent to workers as a small context update. No SharedTables or separate coordinator module are used.
+
+Track creation, updates, and destruction are dispatched asynchronously. The returned boolean from `UpdateData()` confirms that the track ID is registered with a worker and the command was dispatched; it does not confirm that the worker has already applied it.
 
 Parallel mode is experimental and should be profiled against Serial mode in the target experience. More Actors do not automatically mean better performance.
