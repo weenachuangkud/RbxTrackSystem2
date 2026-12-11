@@ -17,16 +17,16 @@ function module.Init()
 	Simulation.Init()
 end
 
-function module.new(trackSettings: TypeDef.TrackSettings, wheels: { Instance })
+function module.new(trackSettings: TypeDef.TrackSettings, wheels: { Instance }): TypeDef.TrackData
 	return Simulation.AddTrack(trackSettings, wheels)
 end
 
-function module.UpdateData(data)
+function module.UpdateData(data: TypeDef.TrackUpdateData): boolean
 	return Simulation.UpdateData(data)
 end
 
-function module.Destroy(trackOrID)
-	return Simulation.Destroy(trackOrID)
+function module.Destroy(trackDataOrID: TypeDef.TrackData | number): boolean
+	return Simulation.Destroy(trackDataOrID)
 end
 
 return module
