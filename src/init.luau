@@ -11,6 +11,7 @@ local ActiveSimulation = nil
 local SimulationMode: string? = nil
 
 local ParallelDispatcher = nil
+local ParallelDispatcherScript: ModuleScript? = nil
 local ParallelContextConnection: RBXScriptConnection? = nil
 local ParallelTrackOwners: { [number]: number } = {}
 local ParallelWorkerErrors: { [number]: boolean } = {}
@@ -60,6 +61,7 @@ local function InitParallel(workerCount: number)
 	assert(RunService:IsClient(), "TrackRenderer is a client-side renderer")
 
 	local dispatcherClone = DispatcherModule:Clone()
+	ParallelDispatcherScript = dispatcherClone
 	dispatcherClone.Parent = PARALLEL_PARENT
 	dispatcherClone.Name = DISPATCHER_NAME
 
@@ -236,8 +238,22 @@ function module.Deinit()
 			ParallelContextConnection = nil
 		end
 
+		local dispatcherScript = ParallelDispatcherScript
 		ParallelDispatcher:Destroy(true)
+
+		-- VMsDispatcher removes its source ModuleScript after every worker Actor
+		-- has processed "Destroy" and left the worker container.
+		local deadline = os.clock() + 10
+		while dispatcherScript and dispatcherScript.Parent and os.clock() < deadline do
+			task.wait()
+		end
+
+		if dispatcherScript and dispatcherScript.Parent then
+			warn("[TrackRenderer] Timed out while waiting for Parallel workers to shut down")
+		end
+
 		ParallelDispatcher = nil
+		ParallelDispatcherScript = nil
 
 		table.clear(ParallelTrackOwners)
 		table.clear(ParallelWorkerErrors)
