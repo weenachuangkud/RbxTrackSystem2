@@ -13,7 +13,7 @@ if not AdormentsFolder then
     AdormentsFolder.Parent = workspace.Terrain
 end
 
-function module.GetVectorInterSection(pos1, d1, pos2, d2, over): vector?
+function module.GetVectorIntersection(pos1, d1, pos2, d2, over): vector?
 	local cross = vector.cross(d1, d2)
 	local dot = vector.dot(d1, d2)
 	if vector.magnitude(cross) < 1e-6 then
@@ -83,7 +83,7 @@ function module.GetExternalTangentPoint(c1pos: vector, radi1: number, c2pos: vec
 	return t1, t2
 end
 
-function module.WeldConstaint(p0: BasePart, p1: BasePart): WeldConstraint
+function module.WeldConstraint(p0: BasePart, p1: BasePart): WeldConstraint
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0 = p0
 	weld.Part1 = p1
@@ -212,7 +212,7 @@ function module.CreateCircularArc(center: vector, point1: vector, point2: vector
 	return rotatedPoint
 end
 
-function getlength(a: vector, b: vector, c: BasePart): ( Point, number)
+function GetLength(a: vector, b: vector, c: BasePart): ( Point, number)
 	local len = vector.magnitude(b - a)
 	local data = {
 		len,
@@ -223,7 +223,7 @@ function getlength(a: vector, b: vector, c: BasePart): ( Point, number)
 	return data, len
 end
 
-function module.getotallength(points: {PrePoint}): ({ Point }, number)
+function module.GetTotalLength(points: {PrePoint}): ({ Point }, number)
     local legnthtable = {}
     local totallength = 0
 
@@ -256,21 +256,21 @@ function module.getotallength(points: {PrePoint}): ({ Point }, number)
 			table.insert(legnthtable, arcdata)
 
 			if #nextpoint > 2 then
-				local data, len = getlength(p2, nextpoint[1] :: vector, nextpoint[3])
+				local data, len = GetLength(p2, nextpoint[1] :: vector, nextpoint[3])
 				table.insert(legnthtable, data)
         		totallength += len
 			else
-				local data, len = getlength(p2, nextpoint[1], nextpoint[2])
+				local data, len = GetLength(p2, nextpoint[1], nextpoint[2])
 				table.insert(legnthtable, data)
         		totallength += len
 			end
 		else
 			if #nextpoint > 2 then
-				local data, len = getlength(currentPoint[1], nextpoint[1] :: vector, nextpoint[3])
+				local data, len = GetLength(currentPoint[1], nextpoint[1] :: vector, nextpoint[3])
 				table.insert(legnthtable, data)
         		totallength += len
 			else
-				local data, len = getlength(currentPoint[1], nextpoint[1], nextpoint[2])
+				local data, len = GetLength(currentPoint[1], nextpoint[1], nextpoint[2])
 				table.insert(legnthtable, data)
         		totallength += len
 			end
@@ -286,7 +286,7 @@ function module.getotallength(points: {PrePoint}): ({ Point }, number)
     return legnthtable, totallength
 end
 
-function module.lerpthroughpoints(t: number, lengthtable: { Point }, totallength: number): (Vector3, Vector3)
+function module.LerpThroughPoints(t: number, lengthtable: { Point }, totallength: number): (Vector3, Vector3)
 	if #lengthtable == 0 or totallength <= 0 then
 		return Vector3.zero, Vector3.zero
 	end
