@@ -101,12 +101,12 @@ TrackRenderer.UpdateData({
 })
 ```
 
-| Field | Type | Description |
-|---|---|---|
-| `ID` | `number` | Required track identifier. |
-| `Speed` | `number?` | New movement speed, in studs per second. |
-| `LODDistance` | `number?` | New low-detail distance threshold, in studs. |
-| `IsActive` | `boolean?` | Starts or stops rendering the track. |
+| Field | Type | Default | Description |
+|---|---|---:|---|
+| `ID` | `number` | Required | Track identifier. |
+| `Speed` | `number?` | Unchanged | New movement speed, in studs per second. |
+| `LODDistance` | `number?` | Unchanged | New low-detail distance threshold, in studs. |
+| `IsActive` | `boolean?` | Unchanged | Starts or stops rendering the track. |
 | `ForceLOD` | `boolean?` | `false` | Forces low-detail rendering when true; false returns to automatic LOD. |
 
 Returns `true` if the track is known to the selected simulation, otherwise `false`. In Parallel mode, the update is dispatched asynchronously to the owning worker.
