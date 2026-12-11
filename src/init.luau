@@ -149,7 +149,6 @@ function module.Init(settings: TypeDef.InitSettings?)
 			type(workerCount) == "number" and workerCount >= 1 and workerCount % 1 == 0,
 			"WorkerCount must be a positive integer"
 		)
-		assert(workerCount <= 16, "WorkerCount cannot exceed 16")
 
 		InitParallel(workerCount)
 		ActiveSimulation = ParallelDispatcher
