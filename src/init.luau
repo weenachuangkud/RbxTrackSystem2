@@ -225,4 +225,33 @@ function module.Destroy(trackDataOrID: TypeDef.TrackHandle | number): boolean
 	return Simulation.Destroy(trackDataOrID)
 end
 
+function module.Deinit()
+	if not ActiveSimulation then
+		return
+	end
+
+	if SimulationMode == "Parallel" then
+		if ParallelContextConnection then
+			ParallelContextConnection:Disconnect()
+			ParallelContextConnection = nil
+		end
+
+		ParallelDispatcher:Destroy(true)
+		ParallelDispatcher = nil
+
+		table.clear(ParallelTrackOwners)
+		table.clear(ParallelWorkerErrors)
+
+		NextParallelID = 0
+		NextWorkerIndex = 0
+	else
+		Simulation.Deinit()
+	end
+
+	ActiveSimulation = nil
+	SimulationMode = nil
+	TracksFolder = nil
+end
+
 return module
+
