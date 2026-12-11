@@ -21,6 +21,12 @@ TrackRenderer.UpdateData({
     Speed = 0.05,
     IsActive = true,
 })
+
+-- Optional: force low-detail rendering
+TrackRenderer.UpdateData({
+    ID = track.ID,
+    ForceLOD = true,
+})
 ```
 
 ## Parallel simulation
