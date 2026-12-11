@@ -40,11 +40,11 @@ settings.TrackLength = 0.65
 
 | Property | Type | Default | Description |
 |---|---|---:|---|
-| `TrackModel` | `(Model | BasePart)?` | `nil` | Detailed tread template. Required before creating a track. |
+| `TrackModel` | `(Model \| BasePart)?` | `nil` | Detailed tread template. Required before creating a track. |
 | `TrackLength` | `number` | `100` | Target length of each detailed tread segment, in studs. |
 | `LowDetailPartWidth` | `number` | `1` | Width of generated low-detail parts. |
 | `LowDetailPartHeight` | `number` | `1` | Height of generated low-detail parts. |
-| `MiddleTrack` | `(Model | BasePart)?` | `nil` | Optional additional tread template. |
+| `MiddleTrack` | `(Model \| BasePart)?` | `nil` | Optional additional tread template. |
 
 A template can be a `BasePart` or a `Model`. A model must contain a `BasePart` named `Main`; connect its other parts to that root. The same requirement applies to `MiddleTrack`.
 
