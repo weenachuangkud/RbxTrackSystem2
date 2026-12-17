@@ -41,6 +41,8 @@ local settings = TrackRenderer.NewSettings()
 settings.TrackModel = ReplicatedStorage.Tracks.SimpleTrack
 settings.TrackLength = 0.65
 settings.TrackOffset = 0.1
+settings.GroundCheck = true
+settings.GroundOffset = 0.1
 ```
 
 | Property | Type | Default | Description |
@@ -48,6 +50,8 @@ settings.TrackOffset = 0.1
 | `TrackModel` | `(Model \| BasePart)?` | `nil` | Detailed tread template. Required before creating a track. |
 | `TrackLength` | `number` | `100` | Target length of each detailed tread segment, in studs. |
 | `TrackOffset` | `number?` | `0` | Moves the track path away from or toward the wheel centers, in studs. Positive values move outward; negative values move inward. |
+| `GroundCheck` | `boolean?` | `false` | Casts one downward ray from the lowest wheel to keep the rendered track from going below the detected ground. |
+| `GroundOffset` | `number?` | `0.1` | Extra clearance above the ground, in studs, when `GroundCheck` is enabled. |
 | `LowDetailPartWidth` | `number` | `1` | Width of generated low-detail parts. |
 | `LowDetailPartHeight` | `number` | `1` | Height of generated low-detail parts. |
 | `MiddleTrack` | `(Model \| BasePart)?` | `nil` | Optional additional tread template. |

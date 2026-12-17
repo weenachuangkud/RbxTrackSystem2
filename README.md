@@ -14,6 +14,8 @@ local settings = TrackRenderer.NewSettings()
 settings.TrackModel = ReplicatedStorage.Tracks.SimpleTrack
 settings.TrackLength = 0.65
 settings.TrackOffset = 0
+settings.GroundCheck = true
+settings.GroundOffset = 0.1
 
 local track = TrackRenderer.new(settings, workspace.Tank:GetChildren())
 

@@ -7,6 +7,8 @@ export type TrackSettings = {
 	TrackModel: (Model | BasePart)?,
 	TrackLength: number,
 	TrackOffset: number?,
+	GroundCheck: boolean?,
+	GroundOffset: number?,
 	LowDetailPartWidth: number,
 	LowDetailPartHeight: number,
 	MiddleTrack: (Model | BasePart)?,
@@ -33,6 +35,7 @@ export type TrackVariables = {
 	Treads: { TrackTreadData },
 	LODParts: { BasePart },
 	MainPart: BasePart?,
+	GroundCheckParams: RaycastParams?,
 	LodActivated: boolean,
 }
 
