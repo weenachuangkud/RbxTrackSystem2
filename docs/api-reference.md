@@ -40,12 +40,14 @@ Returns a new settings table.
 local settings = TrackRenderer.NewSettings()
 settings.TrackModel = ReplicatedStorage.Tracks.SimpleTrack
 settings.TrackLength = 0.65
+settings.TrackOffset = 0.1
 ```
 
 | Property | Type | Default | Description |
 |---|---|---:|---|
 | `TrackModel` | `(Model \| BasePart)?` | `nil` | Detailed tread template. Required before creating a track. |
 | `TrackLength` | `number` | `100` | Target length of each detailed tread segment, in studs. |
+| `TrackOffset` | `number?` | `0` | Moves the track path away from or toward the wheel centers, in studs. Positive values move outward; negative values move inward. |
 | `LowDetailPartWidth` | `number` | `1` | Width of generated low-detail parts. |
 | `LowDetailPartHeight` | `number` | `1` | Height of generated low-detail parts. |
 | `MiddleTrack` | `(Model \| BasePart)?` | `nil` | Optional additional tread template. |

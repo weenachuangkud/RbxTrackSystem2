@@ -6,6 +6,7 @@ export type InitSettings = {
 export type TrackSettings = {
 	TrackModel: (Model | BasePart)?,
 	TrackLength: number,
+	TrackOffset: number?,
 	LowDetailPartWidth: number,
 	LowDetailPartHeight: number,
 	MiddleTrack: (Model | BasePart)?,

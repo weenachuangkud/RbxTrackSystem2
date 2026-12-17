@@ -127,6 +127,7 @@ function module.NewSettings(): TypeDef.TrackSettings
 	return {
 		TrackModel = nil,
 		TrackLength = 100,
+		TrackOffset = 0,
 		LowDetailPartWidth = 1,
 		LowDetailPartHeight = 1,
 		MiddleTrack = nil,

@@ -238,7 +238,7 @@ local function BuildLODParts(trackData: TypeDef.TrackData, points)
 			local p1: vector = currentPoint[1]
 			local p2: vector = currentPoint[2]
 			local wheel: BasePart = currentPoint[3]
-			local radius = wheel.Size.Z / 2
+			local radius = wheel.Size.Z / 2 + (trackData.TrackSettings.TrackOffset or 0)
 			local center = Utils.Vector3ToVector(wheel.Position)
 			local lookVector = Utils.Vector3ToVector(wheel.CFrame.RightVector)
 
@@ -355,8 +355,9 @@ local function InitializeTrackData(trackData: TypeDef.TrackData, wheelParts: { I
 	trackFolder.Parent = GetTracksFolder()
 	trackData.TrackFolder = trackFolder
 
-	local points = Utils.ReturnPoints(wheels, wheelTypes)
-	local _, totalLength = GetTotalLength(points)
+	local trackOffset = settings.TrackOffset or 0
+	local points = Utils.ReturnPoints(wheels, wheelTypes, trackOffset)
+	local _, totalLength = GetTotalLength(points, trackOffset)
 
 	assert(totalLength > EPSILON, "Calculated track path length must be greater than zero")
 
@@ -396,8 +397,9 @@ local function UpdateTrack(
 		return
 	end
 
-	local points = Utils.ReturnPoints(variables.Wheels, variables.WheelTypes)
-	local lengthTable, totalLength = GetTotalLength(points)
+	local trackOffset = trackData.TrackSettings.TrackOffset or 0
+	local points = Utils.ReturnPoints(variables.Wheels, variables.WheelTypes, trackOffset)
+	local lengthTable, totalLength = GetTotalLength(points, trackOffset)
 
 	if totalLength <= EPSILON then
 		return
@@ -421,8 +423,8 @@ local function UpdateTrack(
 		local t1 = (((segment - 1) / numberOfParts) + variables.Offset) % 1
 		local t2 = ((segment / numberOfParts) + variables.Offset) % 1
 
-		local pos1, face = LerpThroughPoints(t1, lengthTable, totalLength)
-		local pos2 = LerpThroughPoints(t2, lengthTable, totalLength)
+		local pos1, face = LerpThroughPoints(t1, lengthTable, totalLength, trackOffset)
+		local pos2 = LerpThroughPoints(t2, lengthTable, totalLength, trackOffset)
 
 		local midpoint = (pos1 + pos2) / 2
 		local targetCFrame = CFrame.lookAt(midpoint, pos2, face)
@@ -431,7 +433,7 @@ local function UpdateTrack(
 
 		if tread.MiddleRoot then
 			local t3 = ((segment + 1) / numberOfParts + variables.Offset) % 1
-			local pos3, face3 = LerpThroughPoints(t3, lengthTable, totalLength)
+			local pos3, face3 = LerpThroughPoints(t3, lengthTable, totalLength, trackOffset)
 
 			local midpoint2 = (pos2 + pos3) / 2
 			local middlePoint = (midpoint + midpoint2) / 2

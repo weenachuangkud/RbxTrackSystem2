@@ -126,8 +126,9 @@ function module.VectorToVector3(v: vector): Vector3
 	return Vector3.new(v.x, v.y, v.z)
 end
 
-function module.ReturnPoints(Wheels: { BasePart }, WheelTypes: { boolean }?): { PrePoint }
+function module.ReturnPoints(Wheels: { BasePart }, WheelTypes: { boolean }?, TrackOffset: number?): { PrePoint }
 	local Points: { PrePoint } = {}
+	local trackOffset = TrackOffset or 0
 	local lastpos: vector? = nil
 	for index, wheel in ipairs(Wheels) do
 		local nextindex = index + 1
@@ -139,12 +140,15 @@ function module.ReturnPoints(Wheels: { BasePart }, WheelTypes: { boolean }?): { 
 		local hasType = if WheelTypes then WheelTypes[index] else wheel.Name:split("_")[2] ~= nil
 		local nextHasType = if WheelTypes then WheelTypes[nextindex] else nextwheel.Name:split("_")[2] ~= nil
 		local rightvector = wheel.CFrame.RightVector
+		local wheelRadius = wheel.Size.Z / 2 + trackOffset
+		local nextWheelRadius = nextwheel.Size.Z / 2 + trackOffset
+		assert(wheelRadius > 0 and nextWheelRadius > 0, "TrackOffset makes a wheel radius zero or negative")
 
 		local Pos1, Pos2 = module.GetExternalTangentPoint(
 			module.Vector3ToVector(wheel.Position),
-			wheel.Size.Z / 2,
+			wheelRadius,
 			module.Vector3ToVector(nextwheel.Position),
-			nextwheel.Size.Z / 2,
+			nextWheelRadius,
 			module.Vector3ToVector(rightvector)
 		)
 
@@ -165,9 +169,9 @@ function module.ReturnPoints(Wheels: { BasePart }, WheelTypes: { boolean }?): { 
 				local lastwheel = Wheels[lastindex]
 				local _, pos2 = module.GetExternalTangentPoint(
 					module.Vector3ToVector(lastwheel.Position),
-					lastwheel.Size.Z / 2,
+					lastwheel.Size.Z / 2 + trackOffset,
 					module.Vector3ToVector(wheel.Position),
-					wheel.Size.Z / 2,
+					wheel.Size.Z / 2 + trackOffset,
 					module.Vector3ToVector(rightvector)
 				)
 
@@ -223,7 +227,8 @@ function GetLength(a: vector, b: vector, c: BasePart): ( Point, number)
 	return data, len
 end
 
-function module.GetTotalLength(points: {PrePoint}): ({ Point }, number)
+function module.GetTotalLength(points: {PrePoint}, TrackOffset: number?): ({ Point }, number)
+    local trackOffset = TrackOffset or 0
     local legnthtable = {}
     local totallength = 0
 
@@ -235,7 +240,7 @@ function module.GetTotalLength(points: {PrePoint}): ({ Point }, number)
 			local p2: vector = currentPoint[2] :: vector
 			local wheel: BasePart = currentPoint[3] :: BasePart
 			local nextwheel: BasePart = currentPoint[4] :: BasePart
-			local raidus = wheel.Size.Z / 2
+			local raidus = wheel.Size.Z / 2 + trackOffset
 
 			local v1 = vector.normalize(p1 - module.Vector3ToVector(wheel.Position))
 			local v2 = vector.normalize(p2 - module.Vector3ToVector(wheel.Position))
@@ -286,7 +291,7 @@ function module.GetTotalLength(points: {PrePoint}): ({ Point }, number)
     return legnthtable, totallength
 end
 
-function module.LerpThroughPoints(t: number, lengthtable: { Point }, totallength: number): (Vector3, Vector3)
+function module.LerpThroughPoints(t: number, lengthtable: { Point }, totallength: number, TrackOffset: number?): (Vector3, Vector3)
 	if #lengthtable == 0 or totallength <= 0 then
 		return Vector3.zero, Vector3.zero
 	end
@@ -321,7 +326,7 @@ function module.LerpThroughPoints(t: number, lengthtable: { Point }, totallength
 		local p1 = pointData[2] :: vector
 		local p2 = pointData[3] :: vector
 		local wheel = pointData[1] :: BasePart
-		local radius = wheel.Size.Z / 2
+		local radius = wheel.Size.Z / 2 + (TrackOffset or 0)
 
 		local arcPoint = module.CreateCircularArc(
 			module.Vector3ToVector(wheel.Position),
