@@ -212,7 +212,7 @@ local function CreateLODPart(
 	targetCFrame: CFrame,
 	length: number,
 	groundOffset: number,
-	raycastParams: RaycastParams?
+	groundY: number?
 )
 	if length <= EPSILON then
 		return
@@ -229,16 +229,14 @@ local function CreateLODPart(
 		length
 	)
 
-	if raycastParams then
-		local correction = Utils.GetGroundCorrection(
-			targetCFrame.Position,
-			targetCFrame,
-			lodPart.Size,
-			groundOffset,
-			raycastParams
-		)
-		targetCFrame += Vector3.new(0, correction, 0)
-	end
+	local correction = Utils.GetGroundCorrection(
+		targetCFrame.Position,
+		targetCFrame,
+		lodPart.Size,
+		groundOffset,
+		groundY
+	)
+	targetCFrame += Vector3.new(0, correction, 0)
 
 	lodPart.CFrame = targetCFrame
 	lodPart.Parent = trackData.TrackFolder
@@ -251,7 +249,7 @@ local function BuildLODParts(
 	trackData: TypeDef.TrackData,
 	points,
 	groundOffset: number,
-	raycastParams: RaycastParams?
+	groundY: number?
 )
 	for index = 1, #points - 1 do
 		local currentPoint = points[index]
@@ -285,7 +283,7 @@ local function BuildLODParts(
 					wheel.CFrame.RightVector
 				)
 
-				CreateLODPart(trackData, targetCFrame, vector.magnitude(pos2 - pos1), groundOffset, raycastParams)
+				CreateLODPart(trackData, targetCFrame, vector.magnitude(pos2 - pos1), groundOffset, groundY)
 			end
 
 			local lineEnd: vector = nextPoint[1]
@@ -299,7 +297,7 @@ local function BuildLODParts(
 					wheel.CFrame.RightVector
 				)
 
-				CreateLODPart(trackData, targetCFrame, lineLength, groundOffset, raycastParams)
+				CreateLODPart(trackData, targetCFrame, lineLength, groundOffset, groundY)
 			end
 		else
 			local p1: vector = currentPoint[1]
@@ -315,7 +313,7 @@ local function BuildLODParts(
 					wheel.CFrame.RightVector
 				)
 
-				CreateLODPart(trackData, targetCFrame, lineLength, groundOffset, raycastParams)
+				CreateLODPart(trackData, targetCFrame, lineLength, groundOffset, groundY)
 			end
 		end
 	end
@@ -394,7 +392,10 @@ local function InitializeTrackData(trackData: TypeDef.TrackData, wheelParts: { I
 
 	local numberOfParts = math.max(1, math.ceil(totalLength / settings.TrackLength))
 	ResizeTreads(trackData, numberOfParts)
-	BuildLODParts(trackData, points, if settings.GroundCheck then groundOffset else 0, variables.GroundCheckParams)
+	local groundY = if settings.GroundCheck and variables.GroundCheckParams
+		then Utils.GetGroundY(wheels, variables.GroundCheckParams)
+		else nil
+	BuildLODParts(trackData, points, if settings.GroundCheck then groundOffset else 0, groundY)
 end
 
 local function UpdateTrack(
@@ -432,6 +433,7 @@ local function UpdateTrack(
 	local points = Utils.ReturnPoints(variables.Wheels, variables.WheelTypes, trackOffset)
 	local groundCheckParams = if trackData.TrackSettings.GroundCheck then variables.GroundCheckParams else nil
 	local groundOffset = trackData.TrackSettings.GroundOffset or 0
+	local groundY = if groundCheckParams then Utils.GetGroundY(variables.Wheels, groundCheckParams) else nil
 	local lengthTable, totalLength = GetTotalLength(points, trackOffset)
 
 	if totalLength <= EPSILON then
@@ -468,7 +470,7 @@ local function UpdateTrack(
 				targetCFrame,
 				tread.Root.Size,
 				groundOffset,
-				groundCheckParams
+				groundY
 			)
 			targetCFrame += Vector3.new(0, correction, 0)
 		end
@@ -484,7 +486,14 @@ local function UpdateTrack(
 			local middleCFrame = CFrame.lookAt(middlePoint, pos3, face3)
 
 			if groundCheckParams then
-				middleCFrame += Vector3.new(0, targetCFrame.Position.Y - midpoint.Y, 0)
+				local correction = Utils.GetGroundCorrection(
+					middlePoint,
+					middleCFrame,
+					tread.MiddleRoot.Size,
+					groundOffset,
+					groundY
+				)
+				middleCFrame += Vector3.new(0, correction, 0)
 			end
 
 			AppendMove(tread.MiddleRoot, middleCFrame)
