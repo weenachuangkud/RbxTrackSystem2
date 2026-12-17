@@ -55,6 +55,7 @@ Set `ForceLOD` to `false` to return to automatic LOD.
 - Track handles managed through a module-level API.
 - Batched tread movement using `BulkMoveTo()`.
 - Detailed treads with generated low-detail geometry.
+- Optional per-tread ground checks to reduce terrain clipping.
 - Automatic or forced low-detail rendering.
 
 ## Documentation
