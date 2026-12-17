@@ -379,7 +379,7 @@ local function InitializeTrackData(trackData: TypeDef.TrackData, wheelParts: { I
 	if settings.GroundCheck then
 		local raycastParams = RaycastParams.new()
 		raycastParams.FilterType = Enum.RaycastFilterType.Exclude
-		raycastParams.FilterDescendantsInstances = { mainPart.Parent }
+		raycastParams.FilterDescendantsInstances = { mainPart.Parent, trackFolder }
 		variables.GroundCheckParams = raycastParams
 	end
 
@@ -420,7 +420,7 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 
 	local trackOffset = trackData.TrackSettings.TrackOffset or 0
 	local points = Utils.ReturnPoints(variables.Wheels, variables.WheelTypes, trackOffset)
-	local groundCheck = trackData.TrackSettings.GroundCheck and variables.GroundCheckParams
+	local groundCheckParams = if trackData.TrackSettings.GroundCheck then variables.GroundCheckParams else nil
 	local groundOffset = trackData.TrackSettings.GroundOffset or 0
 	local lengthTable, totalLength = GetTotalLength(points, trackOffset)
 
@@ -445,13 +445,13 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 		local midpoint = (pos1 + pos2) / 2
 		local targetCFrame = CFrame.lookAt(midpoint, pos2, face)
 
-		if groundCheck then
+		if groundCheckParams then
 			local correction = Utils.GetGroundCorrection(
 				midpoint,
 				targetCFrame,
 				tread.Root.Size,
 				groundOffset,
-				variables.GroundCheckParams
+				groundCheckParams
 			)
 			targetCFrame += Vector3.new(0, correction, 0)
 		end
@@ -466,7 +466,7 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 			local middlePoint = (midpoint + midpoint2) / 2
 			local middleCFrame = CFrame.lookAt(middlePoint, pos3, face3)
 
-			if groundCheck then
+			if groundCheckParams then
 				middleCFrame += Vector3.new(0, targetCFrame.Position.Y - midpoint.Y, 0)
 			end
 
