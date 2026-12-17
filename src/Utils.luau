@@ -347,31 +347,47 @@ function module.LerpThroughPoints(t: number, lengthtable: { Point }, totallength
 	return p1:Lerp(p2, segmentT), wheel.CFrame.RightVector
 end
 
+function module.GetGroundY(wheels: { BasePart }, raycastParams: RaycastParams): number?
+	local lowestWheel = nil
+
+	for _, wheel in wheels do
+		if not lowestWheel or wheel.Position.Y < lowestWheel.Position.Y then
+			lowestWheel = wheel
+		end
+	end
+
+	if not lowestWheel then
+		return nil
+	end
+
+	local result = workspace:Raycast(
+		lowestWheel.Position,
+		Vector3.new(0, -100, 0),
+		raycastParams
+	)
+
+	return if result then result.Position.Y else nil
+end
+
 function module.GetGroundCorrection(
 	position: Vector3,
 	targetCFrame: CFrame,
 	partSize: Vector3,
 	groundOffset: number,
-	raycastParams: RaycastParams
+	groundY: number?
 ): number
+	if groundY == nil then
+		return 0
+	end
+
 	local halfHeight = (
 		math.abs(targetCFrame.RightVector.Y) * partSize.X
 		+ math.abs(targetCFrame.UpVector.Y) * partSize.Y
 		+ math.abs(targetCFrame.LookVector.Y) * partSize.Z
 	) / 2
 
-	local result = workspace:Raycast(
-		position + Vector3.new(0, 20, 0),
-		Vector3.new(0, -40, 0),
-		raycastParams
-	)
-
-	if not result then
-		return 0
-	end
-
 	local bottomY = position.Y - halfHeight
-	return math.max(0, result.Position.Y + groundOffset - bottomY)
+	return math.max(0, groundY + groundOffset - bottomY)
 end
 
 return module
