@@ -50,7 +50,7 @@ settings.GroundOffset = 0.1
 | `TrackModel` | `(Model \| BasePart)?` | `nil` | Detailed tread template. Required before creating a track. |
 | `TrackLength` | `number` | `100` | Target length of each detailed tread segment, in studs. |
 | `TrackOffset` | `number?` | `0` | Moves the track path away from or toward the wheel centers, in studs. Positive values move outward; negative values move inward. |
-| `GroundCheck` | `boolean?` | `false` | Casts one downward ray from the lowest wheel to keep the rendered track from going below the detected ground. |
+| `GroundCheck` | `boolean?` | `false` | Casts one downward ray per tread segment and raises only segments that would penetrate the ground. |
 | `GroundOffset` | `number?` | `0.1` | Extra clearance above the ground, in studs, when `GroundCheck` is enabled. |
 | `LowDetailPartWidth` | `number` | `1` | Width of generated low-detail parts. |
 | `LowDetailPartHeight` | `number` | `1` | Height of generated low-detail parts. |
