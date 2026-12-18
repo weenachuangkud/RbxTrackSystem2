@@ -390,7 +390,7 @@ local function InitializeTrackData(trackData: TypeDef.TrackData, wheelParts: { I
 	local numberOfParts = math.max(1, math.ceil(totalLength / settings.TrackLength))
 	ResizeTreads(trackData, numberOfParts)
 	local groundY = if settings.GroundCheck and variables.GroundCheckParams
-		then Utils.GetGroundY(wheels, variables.GroundCheckParams)
+		then Utils.GetGroundY(wheels, variables.GroundCheckParams, settings.GroundCheckHeight)
 		else nil
 	BuildLODParts(trackData, points, if settings.GroundCheck then groundOffset else 0, groundY)
 end
@@ -423,7 +423,7 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 	local points = Utils.ReturnPoints(variables.Wheels, variables.WheelTypes, trackOffset)
 	local groundCheckParams = if trackData.TrackSettings.GroundCheck then variables.GroundCheckParams else nil
 	local groundOffset = trackData.TrackSettings.GroundOffset or 0
-	local groundY = if groundCheckParams then Utils.GetGroundY(variables.Wheels, groundCheckParams) else nil
+	local groundY = if groundCheckParams then Utils.GetGroundY(variables.Wheels, groundCheckParams, trackData.TrackSettings.GroundCheckHeight) else nil
 	local lengthTable, totalLength = GetTotalLength(points, trackOffset)
 
 	if totalLength <= EPSILON then
