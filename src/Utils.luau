@@ -347,12 +347,21 @@ function module.LerpThroughPoints(t: number, lengthtable: { Point }, totallength
 	return p1:Lerp(p2, segmentT), wheel.CFrame.RightVector
 end
 
-function module.GetGroundCheck(wheels: { BasePart }, raycastParams: RaycastParams, groundCheckHeight: number?): (Vector3?, Vector3?, RaycastResult?)
+function module.GetGroundCheck(wheels: { BasePart }, raycastParams: RaycastParams, groundCheckDistance: number?): (Vector3?, Vector3?, RaycastResult?)
 	local lowestWheel = nil
+	local lowestBottomY = math.huge
 
 	for _, wheel in wheels do
-		if not lowestWheel or wheel.Position.Y < lowestWheel.Position.Y then
+		local halfSize = wheel.Size * 0.5
+		local verticalExtent =
+			math.abs(wheel.CFrame.RightVector.Y) * halfSize.X
+			+ math.abs(wheel.CFrame.UpVector.Y) * halfSize.Y
+			+ math.abs(wheel.CFrame.LookVector.Y) * halfSize.Z
+		local bottomY = wheel.Position.Y - verticalExtent
+
+		if bottomY < lowestBottomY then
 			lowestWheel = wheel
+			lowestBottomY = bottomY
 		end
 	end
 
@@ -360,16 +369,16 @@ function module.GetGroundCheck(wheels: { BasePart }, raycastParams: RaycastParam
 		return nil, nil, nil
 	end
 
-	local height = math.max(groundCheckHeight or 0, 0)
-	local origin = lowestWheel.Position + Vector3.new(0, height, 0)
-	local direction = Vector3.new(0, -(100 + height), 0)
+	local distance = math.max(groundCheckDistance or 5, 0)
+	local origin = Vector3.new(lowestWheel.Position.X, lowestBottomY, lowestWheel.Position.Z)
+	local direction = Vector3.new(0, -distance, 0)
 	local result = workspace:Raycast(origin, direction, raycastParams)
 
 	return origin, direction, result
 end
 
-function module.GetGroundY(wheels: { BasePart }, raycastParams: RaycastParams, groundCheckHeight: number?): number?
-	local _, _, result = module.GetGroundCheck(wheels, raycastParams, groundCheckHeight)
+function module.GetGroundY(wheels: { BasePart }, raycastParams: RaycastParams, groundCheckDistance: number?): number?
+	local _, _, result = module.GetGroundCheck(wheels, raycastParams, groundCheckDistance)
 	return if result then result.Position.Y else nil
 end
 
