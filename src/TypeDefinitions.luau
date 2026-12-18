@@ -8,6 +8,7 @@ export type TrackSettings = {
 	TrackLength: number,
 	TrackOffset: number?,
 	GroundCheck: boolean?,
+	GroundCheckHeight: number?,
 	GroundOffset: number?,
 	LowDetailPartWidth: number,
 	LowDetailPartHeight: number,
