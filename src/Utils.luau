@@ -347,7 +347,7 @@ function module.LerpThroughPoints(t: number, lengthtable: { Point }, totallength
 	return p1:Lerp(p2, segmentT), wheel.CFrame.RightVector
 end
 
-function module.GetGroundY(wheels: { BasePart }, raycastParams: RaycastParams): number?
+function module.GetGroundY(wheels: { BasePart }, raycastParams: RaycastParams, groundCheckHeight: number?): number?
 	local lowestWheel = nil
 
 	for _, wheel in wheels do
@@ -360,9 +360,13 @@ function module.GetGroundY(wheels: { BasePart }, raycastParams: RaycastParams): 
 		return nil
 	end
 
+	local height = math.max(groundCheckHeight or 0, 0)
+	local origin = lowestWheel.Position + Vector3.new(0, height, 0)
+	local direction = Vector3.new(0, -(100 + height), 0)
+
 	local result = workspace:Raycast(
-		lowestWheel.Position,
-		Vector3.new(0, -100, 0),
+		origin,
+		direction,
 		raycastParams
 	)
 
