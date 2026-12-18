@@ -397,7 +397,7 @@ local function InitializeTrackData(trackData: TypeDef.TrackData, wheelParts: { I
 	local numberOfParts = math.max(1, math.ceil(totalLength / settings.TrackLength))
 	ResizeTreads(trackData, numberOfParts)
 	local groundY = if settings.GroundCheck and variables.GroundCheckParams
-		then Utils.GetGroundY(wheels, variables.GroundCheckParams, settings.GroundCheckHeight)
+		then Utils.GetGroundY(wheels, variables.GroundCheckParams, settings.GroundCheckDistance)
 		else nil
 	BuildLODParts(trackData, points, if settings.GroundCheck then groundOffset else 0, groundY)
 end
@@ -433,7 +433,7 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 	local groundOffset = trackData.TrackSettings.GroundOffset or 0
 	local groundY = nil
 	if groundCheckParams then
-		local origin, direction, result = Utils.GetGroundCheck(variables.Wheels, groundCheckParams, trackData.TrackSettings.GroundCheckHeight)
+		local origin, direction, result = Utils.GetGroundCheck(variables.Wheels, groundCheckParams, trackData.TrackSettings.GroundCheckDistance)
 		groundY = if result then result.Position.Y else nil
 
 		if trackData.TrackSettings.GroundCheckDebug and origin and direction then
@@ -603,9 +603,9 @@ function module.UpdateData(data: TypeDef.TrackUpdateData): boolean
 		trackData.LODDistance = data.LODDistance
 	end
 
-	if data.GroundCheckHeight ~= nil then
-		assert(type(data.GroundCheckHeight) == "number", "GroundCheckHeight must be a number")
-		trackData.TrackSettings.GroundCheckHeight = data.GroundCheckHeight
+	if data.GroundCheckDistance ~= nil then
+		assert(type(data.GroundCheckDistance) == "number" and data.GroundCheckDistance >= 0, "GroundCheckDistance must be a non-negative number")
+		trackData.TrackSettings.GroundCheckDistance = data.GroundCheckDistance
 	end
 
 	if data.ForceLOD ~= nil then
