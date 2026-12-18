@@ -603,6 +603,11 @@ function module.UpdateData(data: TypeDef.TrackUpdateData): boolean
 		trackData.LODDistance = data.LODDistance
 	end
 
+	if data.GroundCheckHeight ~= nil then
+		assert(type(data.GroundCheckHeight) == "number", "GroundCheckHeight must be a number")
+		trackData.TrackSettings.GroundCheckHeight = data.GroundCheckHeight
+	end
+
 	if data.ForceLOD ~= nil then
 		assert(type(data.ForceLOD) == "boolean", "ForceLOD must be a boolean")
 		trackData.ForceLOD = data.ForceLOD
