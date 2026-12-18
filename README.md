@@ -16,7 +16,7 @@ settings.TrackLength = 0.65
 settings.TrackOffset = 0
 settings.GroundCheck = true
 settings.GroundCheckDistance = 5
-settings.GroundCheckHeight = 0
+settings.GroundCheckHeight = 0.1
 settings.GroundCheckDebug = true
 settings.GroundOffset = 0.1
 
