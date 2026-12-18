@@ -42,6 +42,9 @@ settings.TrackModel = ReplicatedStorage.Tracks.SimpleTrack
 settings.TrackLength = 0.65
 settings.TrackOffset = 0.1
 settings.GroundCheck = true
+settings.GroundCheckDistance = 5
+settings.GroundCheckHeight = 0.1
+settings.GroundCheckDebug = true
 settings.GroundOffset = 0.1
 ```
 
@@ -51,6 +54,9 @@ settings.GroundOffset = 0.1
 | `TrackLength` | `number` | `100` | Target length of each detailed tread segment, in studs. |
 | `TrackOffset` | `number?` | `0` | Moves the track path away from or toward the wheel centers, in studs. Positive values move outward; negative values move inward. |
 | `GroundCheck` | `boolean?` | `false` | Casts one downward ray per track from its lowest wheel and raises only tread segments that would penetrate the detected ground height. |
+| `GroundCheckDistance` | `number?` | `5` | Maximum downward ray length from the bottom edge of the wheel with the lowest center Y, in studs. |
+| `GroundCheckHeight` | `number?` | `0.1` | Moves the ray origin upward from the selected wheel's bottom edge, in studs. |
+| `GroundCheckDebug` | `boolean?` | `false` | Draws the ground-check ray. Orange marks the origin, green indicates a hit, and red indicates a miss. |
 | `GroundOffset` | `number?` | `0.1` | Extra clearance above the ground, in studs, when `GroundCheck` is enabled. |
 | `LowDetailPartWidth` | `number` | `1` | Width of generated low-detail parts. |
 | `LowDetailPartHeight` | `number` | `1` | Height of generated low-detail parts. |
@@ -108,6 +114,7 @@ TrackRenderer.UpdateData({
     LODDistance = 150,
     IsActive = true,
     ForceLOD = false,
+    GroundCheckDistance = 5,
 })
 ```
 
@@ -118,6 +125,8 @@ TrackRenderer.UpdateData({
 | `LODDistance` | `number?` | Unchanged | New low-detail distance threshold, in studs. |
 | `IsActive` | `boolean?` | Unchanged | Starts or stops rendering the track. |
 | `ForceLOD` | `boolean?` | `false` | Forces low-detail rendering when true; false returns to automatic LOD. |
+| `GroundCheckDistance` | `number?` | Unchanged | Changes the maximum downward ground-check ray length for this track at runtime. |
+| `GroundCheckHeight` | `number?` | Unchanged | Moves the ray origin upward from the selected wheel's bottom edge, in studs. |
 
 Returns `true` if the track is known to the selected simulation, otherwise `false`. In Parallel mode, the update is dispatched asynchronously to the owning worker.
 

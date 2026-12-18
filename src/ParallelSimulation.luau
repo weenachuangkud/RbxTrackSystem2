@@ -181,10 +181,17 @@ local function SetActive(trackData: TypeDef.TrackData, enabled: boolean)
 	local isRegistered = trackData._ActiveIndex ~= nil
 	if isRegistered == enabled then
 		trackData.IsActive = enabled
+		if not enabled then
+			Utils.ClearGroundCheckDebug(trackData.ID)
+		end
 		return
 	end
 
 	trackData.IsActive = enabled
+
+	if not enabled then
+		Utils.ClearGroundCheckDebug(trackData.ID)
+	end
 
 	if enabled then
 		local index = #ActiveTracks + 1
@@ -393,7 +400,7 @@ local function InitializeTrackData(trackData: TypeDef.TrackData, wheelParts: { I
 	local numberOfParts = math.max(1, math.ceil(totalLength / settings.TrackLength))
 	ResizeTreads(trackData, numberOfParts)
 	local groundY = if settings.GroundCheck and variables.GroundCheckParams
-		then Utils.GetGroundY(wheels, variables.GroundCheckParams)
+		then Utils.GetGroundY(wheels, variables.GroundCheckParams, settings.GroundCheckDistance, settings.GroundCheckHeight)
 		else nil
 	BuildLODParts(trackData, points, if settings.GroundCheck then groundOffset else 0, groundY)
 end
@@ -404,7 +411,8 @@ local function UpdateTrack(
 	cameraPosition: Vector3?,
 	lowQuality: boolean,
 	visibilityChanges,
-	resizeChanges
+	resizeChanges,
+	debugChanges
 )
 	local variables = trackData.Variables
 	local mainPart = variables.MainPart
@@ -426,6 +434,9 @@ local function UpdateTrack(
 	end
 
 	if useLOD then
+		if trackData.TrackSettings.GroundCheckDebug then
+			table.insert(debugChanges, { ID = trackData.ID, Clear = true })
+		end
 		return
 	end
 
@@ -433,7 +444,19 @@ local function UpdateTrack(
 	local points = Utils.ReturnPoints(variables.Wheels, variables.WheelTypes, trackOffset)
 	local groundCheckParams = if trackData.TrackSettings.GroundCheck then variables.GroundCheckParams else nil
 	local groundOffset = trackData.TrackSettings.GroundOffset or 0
-	local groundY = if groundCheckParams then Utils.GetGroundY(variables.Wheels, groundCheckParams) else nil
+	local groundY = nil
+	if groundCheckParams then
+		local origin, direction, result = Utils.GetGroundCheck(variables.Wheels, groundCheckParams, trackData.TrackSettings.GroundCheckDistance, trackData.TrackSettings.GroundCheckHeight)
+		groundY = if result then result.Position.Y else nil
+
+		if trackData.TrackSettings.GroundCheckDebug and origin and direction then
+			table.insert(debugChanges, { ID = trackData.ID, Origin = origin, Direction = direction, HitPosition = if result then result.Position else nil })
+		else
+			table.insert(debugChanges, { ID = trackData.ID, Clear = true })
+		end
+	else
+		table.insert(debugChanges, { ID = trackData.ID, Clear = true })
+	end
 	local lengthTable, totalLength = GetTotalLength(points, trackOffset)
 
 	if totalLength <= EPSILON then
@@ -504,6 +527,7 @@ end
 local VisibilityChanges = {}
 local ResizeChanges = {}
 local ErrorChanges = {}
+local DebugChanges = {}
 local FailedTracks = {}
 
 local function UpdateTracks(deltaTime: number)
@@ -511,6 +535,7 @@ local function UpdateTracks(deltaTime: number)
 	table.clear(VisibilityChanges)
 	table.clear(ResizeChanges)
 	table.clear(ErrorChanges)
+	table.clear(DebugChanges)
 
 	for _, trackData in ActiveTracks do
 		if FailedTracks[trackData.ID] then
@@ -524,7 +549,8 @@ local function UpdateTracks(deltaTime: number)
 			CameraPosition,
 			LowQuality,
 			VisibilityChanges,
-			ResizeChanges
+			ResizeChanges,
+			DebugChanges
 		)
 
 		if not success then
@@ -541,6 +567,14 @@ local function UpdateTracks(deltaTime: number)
 	for _, trackData in VisibilityChanges do
 		if TrackByID[trackData.ID] == trackData then
 			ApplyVisibility(trackData)
+		end
+	end
+
+	for _, debugData in DebugChanges do
+		if debugData.Clear then
+			Utils.ClearGroundCheckDebug(debugData.ID)
+		else
+			Utils.UpdateGroundCheckDebug(debugData.ID, debugData.Origin, debugData.Direction, debugData.HitPosition)
 		end
 	end
 
@@ -654,6 +688,16 @@ function module.UpdateData(data: TypeDef.TrackUpdateData): boolean
 		trackData.LODDistance = data.LODDistance
 	end
 
+	if data.GroundCheckDistance ~= nil then
+		assert(type(data.GroundCheckDistance) == "number" and data.GroundCheckDistance >= 0, "GroundCheckDistance must be a non-negative number")
+		trackData.TrackSettings.GroundCheckDistance = data.GroundCheckDistance
+	end
+
+	if data.GroundCheckHeight ~= nil then
+		assert(type(data.GroundCheckHeight) == "number", "GroundCheckHeight must be a number")
+		trackData.TrackSettings.GroundCheckHeight = data.GroundCheckHeight
+	end
+
 	if data.ForceLOD ~= nil then
 		assert(type(data.ForceLOD) == "boolean", "ForceLOD must be a boolean")
 		trackData.ForceLOD = data.ForceLOD
@@ -680,6 +724,7 @@ function module.Destroy(ID: number): boolean
 	end
 
 	RemoveActiveTrack(trackData)
+	Utils.ClearGroundCheckDebug(ID)
 	TrackByID[ID] = nil
 	FailedTracks[ID] = nil
 
