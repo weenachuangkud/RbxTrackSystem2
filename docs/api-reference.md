@@ -112,6 +112,7 @@ TrackRenderer.UpdateData({
     LODDistance = 150,
     IsActive = true,
     ForceLOD = false,
+    GroundCheckHeight = 5,
 })
 ```
 
@@ -122,6 +123,7 @@ TrackRenderer.UpdateData({
 | `LODDistance` | `number?` | Unchanged | New low-detail distance threshold, in studs. |
 | `IsActive` | `boolean?` | Unchanged | Starts or stops rendering the track. |
 | `ForceLOD` | `boolean?` | `false` | Forces low-detail rendering when true; false returns to automatic LOD. |
+| `GroundCheckHeight` | `number?` | Unchanged | Changes the ground-check ray origin height for this track at runtime. |
 
 Returns `true` if the track is known to the selected simulation, otherwise `false`. In Parallel mode, the update is dispatched asynchronously to the owning worker.
 
