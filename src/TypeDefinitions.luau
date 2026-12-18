@@ -63,6 +63,7 @@ export type TrackUpdateData = {
 	LODDistance: number?,
 	IsActive: boolean?,
 	ForceLOD: boolean?,
+	GroundCheckHeight: number?,
 }
 
 return {}
