@@ -178,10 +178,17 @@ local function SetActive(trackData: TypeDef.TrackData, enabled: boolean)
 	local isRegistered = trackData._ActiveIndex ~= nil
 	if isRegistered == enabled then
 		trackData.IsActive = enabled
+		if not enabled then
+			Utils.ClearGroundCheckDebug(trackData.ID)
+		end
 		return
 	end
 
 	trackData.IsActive = enabled
+
+	if not enabled then
+		Utils.ClearGroundCheckDebug(trackData.ID)
+	end
 
 	if enabled then
 		local index = #ActiveTracks + 1
@@ -416,6 +423,7 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 	end
 
 	if useLOD then
+		Utils.ClearGroundCheckDebug(trackData.ID)
 		return
 	end
 
@@ -423,7 +431,19 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 	local points = Utils.ReturnPoints(variables.Wheels, variables.WheelTypes, trackOffset)
 	local groundCheckParams = if trackData.TrackSettings.GroundCheck then variables.GroundCheckParams else nil
 	local groundOffset = trackData.TrackSettings.GroundOffset or 0
-	local groundY = if groundCheckParams then Utils.GetGroundY(variables.Wheels, groundCheckParams, trackData.TrackSettings.GroundCheckHeight) else nil
+	local groundY = nil
+	if groundCheckParams then
+		local origin, direction, result = Utils.GetGroundCheck(variables.Wheels, groundCheckParams, trackData.TrackSettings.GroundCheckHeight)
+		groundY = if result then result.Position.Y else nil
+
+		if trackData.TrackSettings.GroundCheckDebug and origin and direction then
+			Utils.UpdateGroundCheckDebug(trackData.ID, origin, direction, if result then result.Position else nil)
+		else
+			Utils.ClearGroundCheckDebug(trackData.ID)
+		end
+	else
+		Utils.ClearGroundCheckDebug(trackData.ID)
+	end
 	local lengthTable, totalLength = GetTotalLength(points, trackOffset)
 
 	if totalLength <= EPSILON then
@@ -610,6 +630,7 @@ function module.Destroy(trackDataOrID: TypeDef.TrackHandle | number): boolean
 	end
 
 	RemoveActiveTrack(trackData)
+	Utils.ClearGroundCheckDebug(ID)
 	TrackByID[ID] = nil
 
 	if trackData.TrackFolder then
