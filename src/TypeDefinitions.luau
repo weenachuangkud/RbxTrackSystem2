@@ -8,7 +8,7 @@ export type TrackSettings = {
 	TrackLength: number,
 	TrackOffset: number?,
 	GroundCheck: boolean?,
-	GroundCheckHeight: number?,
+	GroundCheckDistance: number?,
 	GroundCheckDebug: boolean?,
 	GroundOffset: number?,
 	LowDetailPartWidth: number,
@@ -63,7 +63,7 @@ export type TrackUpdateData = {
 	LODDistance: number?,
 	IsActive: boolean?,
 	ForceLOD: boolean?,
-	GroundCheckHeight: number?,
+	GroundCheckDistance: number?,
 }
 
 return {}
