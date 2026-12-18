@@ -42,7 +42,7 @@ settings.TrackModel = ReplicatedStorage.Tracks.SimpleTrack
 settings.TrackLength = 0.65
 settings.TrackOffset = 0.1
 settings.GroundCheck = true
-settings.GroundCheckHeight = 5
+settings.GroundCheckDistance = 5
 settings.GroundCheckDebug = true
 settings.GroundOffset = 0.1
 ```
@@ -53,7 +53,7 @@ settings.GroundOffset = 0.1
 | `TrackLength` | `number` | `100` | Target length of each detailed tread segment, in studs. |
 | `TrackOffset` | `number?` | `0` | Moves the track path away from or toward the wheel centers, in studs. Positive values move outward; negative values move inward. |
 | `GroundCheck` | `boolean?` | `false` | Casts one downward ray per track from its lowest wheel and raises only tread segments that would penetrate the detected ground height. |
-| `GroundCheckHeight` | `number?` | `0` | Moves the ray origin upward from the lowest wheel, in studs. The ray still reaches 100 studs below the wheel. |
+| `GroundCheckDistance` | `number?` | `5` | Maximum downward ray length from the bottom edge of the lowest wheel, in studs. |
 | `GroundCheckDebug` | `boolean?` | `false` | Draws the ground-check ray. Orange marks the origin, green indicates a hit, and red indicates a miss. |
 | `GroundOffset` | `number?` | `0.1` | Extra clearance above the ground, in studs, when `GroundCheck` is enabled. |
 | `LowDetailPartWidth` | `number` | `1` | Width of generated low-detail parts. |
@@ -112,7 +112,7 @@ TrackRenderer.UpdateData({
     LODDistance = 150,
     IsActive = true,
     ForceLOD = false,
-    GroundCheckHeight = 5,
+    GroundCheckDistance = 5,
 })
 ```
 
@@ -123,7 +123,7 @@ TrackRenderer.UpdateData({
 | `LODDistance` | `number?` | Unchanged | New low-detail distance threshold, in studs. |
 | `IsActive` | `boolean?` | Unchanged | Starts or stops rendering the track. |
 | `ForceLOD` | `boolean?` | `false` | Forces low-detail rendering when true; false returns to automatic LOD. |
-| `GroundCheckHeight` | `number?` | Unchanged | Changes the ground-check ray origin height for this track at runtime. |
+| `GroundCheckDistance` | `number?` | Unchanged | Changes the maximum downward ground-check ray length for this track at runtime. |
 
 Returns `true` if the track is known to the selected simulation, otherwise `false`. In Parallel mode, the update is dispatched asynchronously to the owning worker.
 
