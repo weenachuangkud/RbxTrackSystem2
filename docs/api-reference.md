@@ -42,6 +42,7 @@ settings.TrackModel = ReplicatedStorage.Tracks.SimpleTrack
 settings.TrackLength = 0.65
 settings.TrackOffset = 0.1
 settings.GroundCheck = true
+settings.GroundCheckHeight = 5
 settings.GroundOffset = 0.1
 ```
 
@@ -51,6 +52,7 @@ settings.GroundOffset = 0.1
 | `TrackLength` | `number` | `100` | Target length of each detailed tread segment, in studs. |
 | `TrackOffset` | `number?` | `0` | Moves the track path away from or toward the wheel centers, in studs. Positive values move outward; negative values move inward. |
 | `GroundCheck` | `boolean?` | `false` | Casts one downward ray per track from its lowest wheel and raises only tread segments that would penetrate the detected ground height. |
+| `GroundCheckHeight` | `number?` | `0` | Moves the ray origin upward from the lowest wheel, in studs. The ray still reaches 100 studs below the wheel. |
 | `GroundOffset` | `number?` | `0.1` | Extra clearance above the ground, in studs, when `GroundCheck` is enabled. |
 | `LowDetailPartWidth` | `number` | `1` | Width of generated low-detail parts. |
 | `LowDetailPartHeight` | `number` | `1` | Height of generated low-detail parts. |
