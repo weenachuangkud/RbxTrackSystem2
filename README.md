@@ -14,6 +14,8 @@ local settings = TrackRenderer.NewSettings()
 settings.TrackModel = ReplicatedStorage.Tracks.SimpleTrack
 settings.TrackLength = 0.65
 settings.TrackOffset = 0
+settings.GroundCheck = true
+settings.GroundOffset = 0.1
 
 local track = TrackRenderer.new(settings, workspace.Tank:GetChildren())
 
@@ -53,6 +55,7 @@ Set `ForceLOD` to `false` to return to automatic LOD.
 - Track handles managed through a module-level API.
 - Batched tread movement using `BulkMoveTo()`.
 - Detailed treads with generated low-detail geometry.
+- Optional one-ray-per-track ground checks to reduce tread clipping.
 - Automatic or forced low-detail rendering.
 
 ## Documentation
