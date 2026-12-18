@@ -347,7 +347,7 @@ function module.LerpThroughPoints(t: number, lengthtable: { Point }, totallength
 	return p1:Lerp(p2, segmentT), wheel.CFrame.RightVector
 end
 
-function module.GetGroundY(wheels: { BasePart }, raycastParams: RaycastParams, groundCheckHeight: number?): number?
+function module.GetGroundCheck(wheels: { BasePart }, raycastParams: RaycastParams, groundCheckHeight: number?): (Vector3?, Vector3?, RaycastResult?)
 	local lowestWheel = nil
 
 	for _, wheel in wheels do
@@ -357,20 +357,95 @@ function module.GetGroundY(wheels: { BasePart }, raycastParams: RaycastParams, g
 	end
 
 	if not lowestWheel then
-		return nil
+		return nil, nil, nil
 	end
 
 	local height = math.max(groundCheckHeight or 0, 0)
 	local origin = lowestWheel.Position + Vector3.new(0, height, 0)
 	local direction = Vector3.new(0, -(100 + height), 0)
+	local result = workspace:Raycast(origin, direction, raycastParams)
 
-	local result = workspace:Raycast(
-		origin,
-		direction,
-		raycastParams
-	)
+	return origin, direction, result
+end
 
+function module.GetGroundY(wheels: { BasePart }, raycastParams: RaycastParams, groundCheckHeight: number?): number?
+	local _, _, result = module.GetGroundCheck(wheels, raycastParams, groundCheckHeight)
 	return if result then result.Position.Y else nil
+end
+
+local GroundDebugFolder: Folder? = nil
+local GroundDebugByID = {}
+
+local function GetGroundDebugFolder(): Folder
+	if GroundDebugFolder and GroundDebugFolder.Parent then
+		return GroundDebugFolder
+	end
+
+	local folder = workspace.Terrain:FindFirstChild("GroundCheckDebug")
+	if folder and folder:IsA("Folder") then
+		GroundDebugFolder = folder
+		return folder
+	end
+
+	folder = Instance.new("Folder")
+	folder.Name = "GroundCheckDebug"
+	folder.Parent = workspace.Terrain
+	GroundDebugFolder = folder
+	return folder
+end
+
+local function CreateDebugPart(name: string, parent: Instance, color: Color3, shape: Enum.PartType): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Shape = shape
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = Enum.Material.Neon
+	part.Color = color
+	part.Parent = parent
+	return part
+end
+
+function module.UpdateGroundCheckDebug(id: number, origin: Vector3, direction: Vector3, hitPosition: Vector3?)
+	local debugParts = GroundDebugByID[id]
+	if not debugParts then
+		local trackFolder = Instance.new("Folder")
+		trackFolder.Name = tostring(id)
+		trackFolder.Parent = GetGroundDebugFolder()
+
+		debugParts = {
+			Folder = trackFolder,
+			Origin = CreateDebugPart("Origin", trackFolder, Color3.fromRGB(255, 170, 0), Enum.PartType.Ball),
+			Ray = CreateDebugPart("Ray", trackFolder, Color3.fromRGB(255, 60, 60), Enum.PartType.Block),
+			Hit = CreateDebugPart("Hit", trackFolder, Color3.fromRGB(50, 255, 100), Enum.PartType.Ball),
+		}
+		GroundDebugByID[id] = debugParts
+	end
+
+	local rayEnd = hitPosition or (origin + direction)
+	local visibleLength = (rayEnd - origin).Magnitude
+
+	debugParts.Origin.Position = origin
+	debugParts.Origin.Size = Vector3.new(0.3, 0.3, 0.3)
+	debugParts.Ray.Size = Vector3.new(0.08, 0.08, math.max(visibleLength, 0.01))
+	debugParts.Ray.CFrame = CFrame.lookAt((origin + rayEnd) / 2, rayEnd, Vector3.xAxis)
+	debugParts.Ray.Color = if hitPosition then Color3.fromRGB(50, 255, 100) else Color3.fromRGB(255, 60, 60)
+	debugParts.Hit.Position = hitPosition or (origin + direction)
+	debugParts.Hit.Size = Vector3.new(0.35, 0.35, 0.35)
+	debugParts.Hit.Transparency = if hitPosition then 0 else 1
+end
+
+function module.ClearGroundCheckDebug(id: number)
+	local debugParts = GroundDebugByID[id]
+	if not debugParts then
+		return
+	end
+
+	debugParts.Folder:Destroy()
+	GroundDebugByID[id] = nil
 end
 
 function module.GetGroundCorrection(
