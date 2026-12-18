@@ -216,17 +216,25 @@ local function CreateLODPart(
 	targetCFrame: CFrame,
 	length: number,
 	groundOffset: number,
-	groundY: number?
+	groundY: number?,
+	partIndex: number
 )
 	if length <= EPSILON then
 		return
 	end
 
 	local settings = trackData.TrackSettings
-	local mainPart = trackData.Variables.MainPart
+	local lodParts = trackData.Variables.LODParts
+	local lodPart = lodParts[partIndex]
 
-	local lodPart = Utils.CreatePart()
-	lodPart.Name = "lodtrack_" .. tostring(#trackData.Variables.LODParts + 1)
+	if not lodPart then
+		lodPart = Utils.CreatePart()
+		lodPart.Anchored = true
+		lodPart.Parent = trackData.TrackFolder
+		lodParts[partIndex] = lodPart
+	end
+
+	lodPart.Name = "lodtrack_" .. tostring(partIndex)
 	lodPart.Size = Vector3.new(
 		settings.LowDetailPartHeight or 1,
 		settings.LowDetailPartWidth or 1,
@@ -240,13 +248,7 @@ local function CreateLODPart(
 		groundOffset,
 		groundY
 	)
-	targetCFrame += Vector3.new(0, correction, 0)
-
-	lodPart.CFrame = targetCFrame
-	lodPart.Parent = trackData.TrackFolder
-
-	Utils.WeldConstraint(lodPart, mainPart)
-	trackData.Variables.LODParts[#trackData.Variables.LODParts + 1] = lodPart
+	lodPart.CFrame = targetCFrame + Vector3.new(0, correction, 0)
 end
 
 local function BuildLODParts(
@@ -255,6 +257,16 @@ local function BuildLODParts(
 	groundOffset: number,
 	groundY: number?
 )
+	local partIndex = 0
+	local function AddLODPart(targetCFrame: CFrame, length: number)
+		if length <= EPSILON then
+			return
+		end
+
+		partIndex += 1
+		CreateLODPart(trackData, targetCFrame, length, groundOffset, groundY, partIndex)
+	end
+
 	for index = 1, #points - 1 do
 		local currentPoint = points[index]
 		local nextPoint = points[index + 1]
@@ -287,7 +299,7 @@ local function BuildLODParts(
 					wheel.CFrame.RightVector
 				)
 
-				CreateLODPart(trackData, targetCFrame, vector.magnitude(pos2 - pos1), groundOffset, groundY)
+				AddLODPart(targetCFrame, vector.magnitude(pos2 - pos1))
 			end
 
 			local lineEnd: vector = nextPoint[1]
@@ -301,7 +313,7 @@ local function BuildLODParts(
 					wheel.CFrame.RightVector
 				)
 
-				CreateLODPart(trackData, targetCFrame, lineLength, groundOffset, groundY)
+				AddLODPart(targetCFrame, lineLength)
 			end
 		else
 			local p1: vector = currentPoint[1]
@@ -317,9 +329,15 @@ local function BuildLODParts(
 					wheel.CFrame.RightVector
 				)
 
-				CreateLODPart(trackData, targetCFrame, lineLength, groundOffset, groundY)
+				AddLODPart(targetCFrame, lineLength)
 			end
 		end
+	end
+
+	local lodParts = trackData.Variables.LODParts
+	for index = #lodParts, partIndex + 1, -1 do
+		lodParts[index]:Destroy()
+		lodParts[index] = nil
 	end
 end
 
@@ -423,6 +441,25 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 	end
 
 	if useLOD then
+		local settings = trackData.TrackSettings
+		local trackOffset = settings.TrackOffset or 0
+		local points = Utils.ReturnPoints(variables.Wheels, variables.WheelTypes, trackOffset)
+		local groundY = if settings.GroundCheck and variables.GroundCheckParams
+			then Utils.GetGroundY(
+				variables.Wheels,
+				variables.GroundCheckParams,
+				settings.GroundCheckDistance,
+				settings.GroundCheckHeight
+			)
+			else nil
+
+		BuildLODParts(
+			trackData,
+			points,
+			if settings.GroundCheck then settings.GroundOffset or 0 else 0,
+			groundY
+		)
+
 		Utils.ClearGroundCheckDebug(trackData.ID)
 		return
 	end
