@@ -413,19 +413,30 @@ local function GetGroundDebugFolder(): Folder
 	return folder
 end
 
-local function CreateDebugPart(name: string, parent: Instance, color: Color3, shape: Enum.PartType): Part
-	local part = Instance.new("Part")
-	part.Name = name
-	part.Shape = shape
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.CastShadow = false
-	part.Material = Enum.Material.Neon
-	part.Color = color
-	part.Parent = parent
-	return part
+local function CreateDebugSphere(name: string, parent: Instance, color: Color3): SphereHandleAdornment
+	local adornment = Instance.new("SphereHandleAdornment")
+	adornment.Name = name
+	adornment.Adornee = workspace.Terrain
+	adornment.Radius = 0.15
+	adornment.Color3 = color
+	adornment.Transparency = 0
+	adornment.ZIndex = 1
+	adornment.AlwaysOnTop = true
+	adornment.Parent = parent
+	return adornment
+end
+
+local function CreateDebugRay(name: string, parent: Instance, color: Color3): CylinderHandleAdornment
+	local adornment = Instance.new("CylinderHandleAdornment")
+	adornment.Name = name
+	adornment.Adornee = workspace.Terrain
+	adornment.Radius = 0.04
+	adornment.Color3 = color
+	adornment.Transparency = 0
+	adornment.ZIndex = 1
+	adornment.AlwaysOnTop = true
+	adornment.Parent = parent
+	return adornment
 end
 
 function module.UpdateGroundCheckDebug(id: number, origin: Vector3, direction: Vector3, hitPosition: Vector3?)
@@ -437,23 +448,23 @@ function module.UpdateGroundCheckDebug(id: number, origin: Vector3, direction: V
 
 		debugParts = {
 			Folder = trackFolder,
-			Origin = CreateDebugPart("Origin", trackFolder, Color3.fromRGB(255, 170, 0), Enum.PartType.Ball),
-			Ray = CreateDebugPart("Ray", trackFolder, Color3.fromRGB(255, 60, 60), Enum.PartType.Block),
-			Hit = CreateDebugPart("Hit", trackFolder, Color3.fromRGB(50, 255, 100), Enum.PartType.Ball),
+			Origin = CreateDebugSphere("Origin", trackFolder, Color3.fromRGB(255, 170, 0)),
+			Ray = CreateDebugRay("Ray", trackFolder, Color3.fromRGB(255, 60, 60)),
+			Hit = CreateDebugSphere("Hit", trackFolder, Color3.fromRGB(50, 255, 100)),
 		}
 		GroundDebugByID[id] = debugParts
 	end
 
 	local rayEnd = hitPosition or (origin + direction)
-	local visibleLength = (rayEnd - origin).Magnitude
+	local rayVector = rayEnd - origin
+	local visibleLength = rayVector.Magnitude
+	local midpoint = (origin + rayEnd) * 0.5
 
-	debugParts.Origin.Position = origin
-	debugParts.Origin.Size = Vector3.new(0.3, 0.3, 0.3)
-	debugParts.Ray.Size = Vector3.new(0.08, 0.08, math.max(visibleLength, 0.01))
-	debugParts.Ray.CFrame = CFrame.lookAt((origin + rayEnd) / 2, rayEnd, Vector3.xAxis)
-	debugParts.Ray.Color = if hitPosition then Color3.fromRGB(50, 255, 100) else Color3.fromRGB(255, 60, 60)
-	debugParts.Hit.Position = hitPosition or (origin + direction)
-	debugParts.Hit.Size = Vector3.new(0.35, 0.35, 0.35)
+	debugParts.Origin.CFrame = CFrame.new(origin)
+	debugParts.Ray.Height = math.max(visibleLength, 0.01)
+	debugParts.Ray.CFrame = CFrame.lookAt(midpoint, rayEnd) * CFrame.Angles(math.pi / 2, 0, 0)
+	debugParts.Ray.Color3 = if hitPosition then Color3.fromRGB(50, 255, 100) else Color3.fromRGB(255, 60, 60)
+	debugParts.Hit.CFrame = CFrame.new(rayEnd)
 	debugParts.Hit.Transparency = if hitPosition then 0 else 1
 end
 
