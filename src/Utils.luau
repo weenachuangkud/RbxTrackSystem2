@@ -462,7 +462,7 @@ function module.UpdateGroundCheckDebug(id: number, origin: Vector3, direction: V
 
 	debugParts.Origin.CFrame = CFrame.new(origin)
 	debugParts.Ray.Height = math.max(visibleLength, 0.01)
-	debugParts.Ray.CFrame = CFrame.lookAt(midpoint, rayEnd) * CFrame.Angles(math.pi / 2, 0, 0)
+	debugParts.Ray.CFrame = CFrame.lookAt(midpoint, rayEnd)
 	debugParts.Ray.Color3 = if hitPosition then Color3.fromRGB(50, 255, 100) else Color3.fromRGB(255, 60, 60)
 	debugParts.Hit.CFrame = CFrame.new(rayEnd)
 	debugParts.Hit.Transparency = if hitPosition then 0 else 1
