@@ -135,6 +135,7 @@ function module.NewSettings(): TypeDef.TrackSettings
 	return {
 		TrackModel = nil,
 		TrackLength = 100,
+		TreadMode = "BulkMoveTo",
 		TrackOffset = 0,
 		GroundCheck = false,
 		GroundCheckDistance = 5,
@@ -186,6 +187,11 @@ function module.new(trackSettings: TypeDef.TrackSettings, wheels: { Instance }):
 	assert(ActiveSimulation, "Call TrackRenderer.Init() before creating tracks")
 
 	if SimulationMode == "Parallel" then
+		assert(
+			trackSettings.TreadMode ~= "Motor6D",
+			"TrackSettings.TreadMode 'Motor6D' is only supported by Serial simulation"
+		)
+
 		NextParallelID += 1
 		NextWorkerIndex = NextWorkerIndex % #ParallelDispatcher.Threads + 1
 
