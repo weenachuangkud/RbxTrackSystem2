@@ -90,10 +90,12 @@ local function CreateTread(trackData: TypeDef.TrackData, segment: number): TypeD
 		Instance = trackInstance,
 		Root = GetTrackRoot(trackInstance),
 		VisualParts = GetVisualParts(trackInstance),
+		Motor = nil,
 
 		MiddleInstance = nil,
 		MiddleRoot = nil,
 		MiddleVisualParts = nil,
+		MiddleMotor = nil,
 	}
 
 	local detailedVisible = trackData.IsActive and not trackData.Variables.LodActivated
@@ -115,6 +117,16 @@ local function CreateTread(trackData: TypeDef.TrackData, segment: number): TypeD
 end
 
 local function DestroyTread(tread: TypeDef.TrackTreadData)
+	if tread.Motor then
+		tread.Motor:Destroy()
+		tread.Motor = nil
+	end
+
+	if tread.MiddleMotor then
+		tread.MiddleMotor:Destroy()
+		tread.MiddleMotor = nil
+	end
+
 	if tread.MiddleInstance then
 		tread.MiddleInstance:Destroy()
 	end
@@ -209,6 +221,40 @@ local function AppendMove(part: BasePart, targetCFrame: CFrame)
 	MoveCount += 1
 	MoveParts[MoveCount] = part
 	MoveCFrames[MoveCount] = targetCFrame
+end
+
+local function UpdateTreadMotor(
+	mainPart: BasePart,
+	root: BasePart,
+	visualParts: { BasePart },
+	motor: Motor6D?,
+	targetCFrame: CFrame
+): Motor6D
+	if not motor then
+		for _, part in visualParts do
+			part.Anchored = false
+			part.Massless = true
+			part.CanCollide = false
+			part.CanTouch = false
+			part.CanQuery = false
+		end
+
+		root.CFrame = targetCFrame
+
+		motor = Instance.new("Motor6D")
+		motor.Name = "TreadMotor"
+		motor.Part0 = mainPart
+		motor.Part1 = root
+		motor.C0 = mainPart.CFrame:ToObjectSpace(targetCFrame)
+		motor.C1 = CFrame.identity
+		motor.Parent = mainPart
+	elseif motor.Part0 ~= mainPart or motor.Part1 ~= root then
+		error("Tread Motor6D is no longer connected to its chassis or tread root")
+	elseif motor.Parent ~= mainPart then
+		motor.Parent = mainPart
+	end
+
+	return motor
 end
 
 local function CreateLODPart(
@@ -385,6 +431,10 @@ local function InitializeTrackData(trackData: TypeDef.TrackData, wheelParts: { I
 	local settings = trackData.TrackSettings
 	assert(settings.TrackModel, "TrackSettings.TrackModel is required")
 	assert(settings.TrackLength and settings.TrackLength > 0, "TrackSettings.TrackLength must be greater than zero")
+	assert(
+		settings.TreadMode == nil or settings.TreadMode == "BulkMoveTo" or settings.TreadMode == "Motor6D",
+		"TrackSettings.TreadMode must be 'BulkMoveTo' or 'Motor6D'"
+	)
 
 	local mainPart, wheels, wheelTypes = GetWheelData(wheelParts)
 
@@ -515,7 +565,18 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 			targetCFrame += Vector3.new(0, correction, 0)
 		end
 
-		AppendMove(tread.Root, targetCFrame)
+		if settings.TreadMode == "Motor6D" then
+			if tread.Motor then
+				if trackData.Speed ~= 0 then
+					tread.Motor.Transform = tread.Motor.C0:Inverse()
+						* mainPart.CFrame:ToObjectSpace(targetCFrame)
+				end
+			else
+				tread.Motor = UpdateTreadMotor(mainPart, tread.Root, tread.VisualParts, nil, targetCFrame)
+			end
+		else
+			AppendMove(tread.Root, targetCFrame)
+		end
 
 		if tread.MiddleRoot then
 			local t3 = ((segment + 1) / numberOfParts + variables.Offset) % 1
@@ -536,7 +597,24 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 				middleCFrame += Vector3.new(0, correction, 0)
 			end
 
-			AppendMove(tread.MiddleRoot, middleCFrame)
+			if settings.TreadMode == "Motor6D" then
+				if tread.MiddleMotor then
+					if trackData.Speed ~= 0 then
+						tread.MiddleMotor.Transform = tread.MiddleMotor.C0:Inverse()
+							* mainPart.CFrame:ToObjectSpace(middleCFrame)
+					end
+				else
+					tread.MiddleMotor = UpdateTreadMotor(
+						mainPart,
+						tread.MiddleRoot,
+						tread.MiddleVisualParts,
+						nil,
+						middleCFrame
+					)
+				end
+			else
+				AppendMove(tread.MiddleRoot, middleCFrame)
+			end
 		end
 	end
 end
