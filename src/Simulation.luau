@@ -578,7 +578,7 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 			AppendMove(tread.Root, targetCFrame)
 		end
 
-		if tread.MiddleRoot then
+		if tread.MiddleRoot and tread.MiddleVisualParts then
 			local t3 = ((segment + 1) / numberOfParts + variables.Offset) % 1
 			local pos3, face3 = LerpThroughPoints(t3, lengthTable, totalLength, trackOffset)
 
