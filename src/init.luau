@@ -193,11 +193,6 @@ function module.new(trackSettings: TypeDef.TrackSettings, wheels: { Instance }):
 	)
 
 	if SimulationMode == "Parallel" then
-		assert(
-			trackSettings.TreadMode ~= "Motor6D",
-			"TrackSettings.TreadMode 'Motor6D' is only supported by Serial simulation"
-		)
-
 		NextParallelID += 1
 		NextWorkerIndex = NextWorkerIndex % #ParallelDispatcher.Threads + 1
 
