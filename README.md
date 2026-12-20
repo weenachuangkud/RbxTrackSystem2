@@ -57,7 +57,7 @@ Set `ForceLOD` to `false` to return to automatic LOD.
 
 - Shared serial or VMsDispatcher-based parallel simulation.
 - Track handles managed through a module-level API.
-- Batched tread movement using `BulkMoveTo()` by default, with optional Motor6D tread animation in Serial mode.
+- Batched tread movement using `BulkMoveTo()` by default, with optional Motor6D tread animation in both Serial and Parallel modes.
 - Detailed treads with generated low-detail geometry.
 - Optional one-ray-per-track ground checks to reduce tread clipping.
 - Optional ground-check debug visualization showing the ray origin, direction, and hit or miss.
