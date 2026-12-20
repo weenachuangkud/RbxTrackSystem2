@@ -861,6 +861,10 @@ function module.Destroy(ID: number): boolean
 	TrackByID[ID] = nil
 	FailedTracks[ID] = nil
 
+	for _, tread in trackData.Variables.Treads do
+		DestroyTread(tread)
+	end
+
 	if trackData.TrackFolder then
 		trackData.TrackFolder:Destroy()
 		trackData.TrackFolder = nil
