@@ -255,6 +255,9 @@ local function UpdateTreadMotor(
 end
 
 local function QueueMotorChange(
+	trackData: TypeDef.TrackData,
+	tread: TypeDef.TrackTreadData,
+	isMiddle: boolean,
 	motor: Motor6D?,
 	mainPart: BasePart,
 	root: BasePart,
@@ -262,6 +265,9 @@ local function QueueMotorChange(
 	targetCFrame: CFrame
 )
 	table.insert(MotorChanges, {
+		TrackData = trackData,
+		Tread = tread,
+		IsMiddle = isMiddle,
 		Motor = motor,
 		MainPart = mainPart,
 		Root = root,
@@ -593,7 +599,7 @@ local function UpdateTrack(
 
 		if settings.TreadMode == "Motor6D" then
 			if not tread.Motor or trackData.Speed ~= 0 then
-				QueueMotorChange(tread.Motor, mainPart, tread.Root, tread.VisualParts, targetCFrame)
+				QueueMotorChange(trackData, tread, false, tread.Motor, mainPart, tread.Root, tread.VisualParts, targetCFrame)
 			end
 		else
 			AppendMove(tread.Root, targetCFrame)
@@ -620,7 +626,7 @@ local function UpdateTrack(
 
 			if settings.TreadMode == "Motor6D" then
 				if not tread.MiddleMotor or trackData.Speed ~= 0 then
-					QueueMotorChange(tread.MiddleMotor, mainPart, tread.MiddleRoot, tread.MiddleVisualParts, middleCFrame)
+					QueueMotorChange(trackData, tread, true, tread.MiddleMotor, mainPart, tread.MiddleRoot, tread.MiddleVisualParts, middleCFrame)
 				end
 			else
 				AppendMove(tread.MiddleRoot, middleCFrame)
@@ -671,6 +677,10 @@ local function UpdateTracks(deltaTime: number)
 	task.synchronize()
 
 	for _, change in MotorChanges do
+		if TrackByID[change.TrackData.ID] ~= change.TrackData then
+			continue
+		end
+
 		local motor = change.Motor
 		if motor then
 			if motor.Parent == change.MainPart and motor.Part1 == change.Root then
@@ -679,16 +689,10 @@ local function UpdateTracks(deltaTime: number)
 			end
 		elseif change.Root.Parent and change.MainPart.Parent then
 			local newMotor = UpdateTreadMotor(change.MainPart, change.Root, change.VisualParts, change.TargetCFrame)
-			for _, trackData in TrackByID do
-				for _, tread in trackData.Variables.Treads do
-					if tread.Root == change.Root then
-						tread.Motor = newMotor
-						break
-					elseif tread.MiddleRoot == change.Root then
-						tread.MiddleMotor = newMotor
-						break
-					end
-				end
+			if change.IsMiddle then
+				change.Tread.MiddleMotor = newMotor
+			else
+				change.Tread.Motor = newMotor
 			end
 		end
 	end
