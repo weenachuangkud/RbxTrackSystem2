@@ -388,6 +388,7 @@ local function InitializeTrackData(trackData: TypeDef.TrackData, wheelParts: { I
 	local settings = trackData.TrackSettings
 	assert(settings.TrackModel, "TrackSettings.TrackModel is required")
 	assert(settings.TrackLength and settings.TrackLength > 0, "TrackSettings.TrackLength must be greater than zero")
+	assert(settings.TreadMode ~= "Motor6D", "TreadMode 'Motor6D' is only supported by Serial simulation")
 
 	local mainPart, wheels, wheelTypes = GetWheelData(wheelParts)
 
