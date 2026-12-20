@@ -758,6 +758,10 @@ function module.Destroy(trackDataOrID: TypeDef.TrackHandle | number): boolean
 	Utils.ClearGroundCheckDebug(ID)
 	TrackByID[ID] = nil
 
+	for _, tread in trackData.Variables.Treads do
+		DestroyTread(tread)
+	end
+
 	if trackData.TrackFolder then
 		trackData.TrackFolder:Destroy()
 		trackData.TrackFolder = nil
