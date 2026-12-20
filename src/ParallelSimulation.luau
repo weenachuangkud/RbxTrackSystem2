@@ -25,6 +25,7 @@ local MoveParts: { BasePart } = {}
 local MoveCFrames: { CFrame } = {}
 local MoveCount = 0
 local PreviousMoveCount = 0
+local MotorChanges = {}
 
 local LOD_LENGTH = 1
 local EPSILON = 1e-6
@@ -93,10 +94,12 @@ local function CreateTread(trackData: TypeDef.TrackData, segment: number): TypeD
 		Instance = trackInstance,
 		Root = GetTrackRoot(trackInstance),
 		VisualParts = GetVisualParts(trackInstance),
+		Motor = nil,
 
 		MiddleInstance = nil,
 		MiddleRoot = nil,
 		MiddleVisualParts = nil,
+		MiddleMotor = nil,
 	}
 
 	local detailedVisible = trackData.IsActive and not trackData.Variables.LodActivated
@@ -118,6 +121,16 @@ local function CreateTread(trackData: TypeDef.TrackData, segment: number): TypeD
 end
 
 local function DestroyTread(tread: TypeDef.TrackTreadData)
+	if tread.Motor then
+		tread.Motor:Destroy()
+		tread.Motor = nil
+	end
+
+	if tread.MiddleMotor then
+		tread.MiddleMotor:Destroy()
+		tread.MiddleMotor = nil
+	end
+
 	if tread.MiddleInstance then
 		tread.MiddleInstance:Destroy()
 	end
@@ -212,6 +225,49 @@ local function AppendMove(part: BasePart, targetCFrame: CFrame)
 	MoveCount += 1
 	MoveParts[MoveCount] = part
 	MoveCFrames[MoveCount] = targetCFrame
+end
+
+local function UpdateTreadMotor(
+	mainPart: BasePart,
+	root: BasePart,
+	visualParts: { BasePart },
+	targetCFrame: CFrame
+): Motor6D
+	for _, part in visualParts do
+		part.Anchored = false
+		part.Massless = true
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CanQuery = false
+	end
+
+	root.CFrame = targetCFrame
+
+	local motor = Instance.new("Motor6D")
+	motor.Name = "TreadMotor"
+	motor.Part0 = mainPart
+	motor.Part1 = root
+	motor.C0 = mainPart.CFrame:ToObjectSpace(targetCFrame)
+	motor.C1 = CFrame.identity
+	motor.Parent = mainPart
+
+	return motor
+end
+
+local function QueueMotorChange(
+	motor: Motor6D?,
+	mainPart: BasePart,
+	root: BasePart,
+	visualParts: { BasePart },
+	targetCFrame: CFrame
+)
+	table.insert(MotorChanges, {
+		Motor = motor,
+		MainPart = mainPart,
+		Root = root,
+		VisualParts = visualParts,
+		TargetCFrame = targetCFrame,
+	})
 end
 
 local function CreateLODPart(
@@ -535,9 +591,15 @@ local function UpdateTrack(
 			targetCFrame += Vector3.new(0, correction, 0)
 		end
 
-		AppendMove(tread.Root, targetCFrame)
+		if settings.TreadMode == "Motor6D" then
+			if not tread.Motor or trackData.Speed ~= 0 then
+				QueueMotorChange(tread.Motor, mainPart, tread.Root, tread.VisualParts, targetCFrame)
+			end
+		else
+			AppendMove(tread.Root, targetCFrame)
+		end
 
-		if tread.MiddleRoot then
+		if tread.MiddleRoot and tread.MiddleVisualParts then
 			local t3 = ((segment + 1) / numberOfParts + variables.Offset) % 1
 			local pos3, face3 = LerpThroughPoints(t3, lengthTable, totalLength, trackOffset)
 
@@ -556,7 +618,13 @@ local function UpdateTrack(
 				middleCFrame += Vector3.new(0, correction, 0)
 			end
 
-			AppendMove(tread.MiddleRoot, middleCFrame)
+			if settings.TreadMode == "Motor6D" then
+				if not tread.MiddleMotor or trackData.Speed ~= 0 then
+					QueueMotorChange(tread.MiddleMotor, mainPart, tread.MiddleRoot, tread.MiddleVisualParts, middleCFrame)
+				end
+			else
+				AppendMove(tread.MiddleRoot, middleCFrame)
+			end
 		end
 	end
 end
@@ -569,6 +637,7 @@ local FailedTracks = {}
 
 local function UpdateTracks(deltaTime: number)
 	MoveCount = 0
+	table.clear(MotorChanges)
 	table.clear(VisibilityChanges)
 	table.clear(ResizeChanges)
 	table.clear(ErrorChanges)
@@ -600,6 +669,29 @@ local function UpdateTracks(deltaTime: number)
 	end
 
 	task.synchronize()
+
+	for _, change in MotorChanges do
+		local motor = change.Motor
+		if motor then
+			if motor.Parent == change.MainPart and motor.Part1 == change.Root then
+				motor.Transform = motor.C0:Inverse()
+					* change.MainPart.CFrame:ToObjectSpace(change.TargetCFrame)
+			end
+		elseif change.Root.Parent and change.MainPart.Parent then
+			local newMotor = UpdateTreadMotor(change.MainPart, change.Root, change.VisualParts, change.TargetCFrame)
+			for _, trackData in TrackByID do
+				for _, tread in trackData.Variables.Treads do
+					if tread.Root == change.Root then
+						tread.Motor = newMotor
+						break
+					elseif tread.MiddleRoot == change.Root then
+						tread.MiddleMotor = newMotor
+						break
+					end
+				end
+			end
+		end
+	end
 
 	for _, trackData in VisibilityChanges do
 		if TrackByID[trackData.ID] == trackData then
