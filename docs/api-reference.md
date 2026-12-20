@@ -53,7 +53,7 @@ settings.GroundOffset = 0.1
 |---|---|---:|---|
 | `TrackModel` | `(Model \| BasePart)?` | `nil` | Detailed tread template. Required before creating a track. |
 | `TrackLength` | `number` | `100` | Target length of each detailed tread segment, in studs. |
-| `TreadMode` | `"BulkMoveTo" \| "Motor6D"` | `"BulkMoveTo"` | Selects how detailed treads are positioned. Motor6D mode is supported in Serial simulation only. |
+| `TreadMode` | `"BulkMoveTo" \| "Motor6D"` | `"BulkMoveTo"` | Selects how detailed treads are positioned. Motor6D mode is supported in both Serial and Parallel simulation. |
 | `TrackOffset` | `number?` | `0` | Moves the track path away from or toward the wheel centers, in studs. Positive values move outward; negative values move inward. |
 | `GroundCheck` | `boolean?` | `false` | Casts one downward ray per track from its lowest wheel and raises only tread segments that would penetrate the detected ground height. |
 | `GroundCheckDistance` | `number?` | `5` | Maximum downward ray length from the bottom edge of the wheel with the lowest center Y, in studs. |
@@ -66,7 +66,7 @@ settings.GroundOffset = 0.1
 
 A template can be a `BasePart` or a `Model`. A model must contain a `BasePart` named `Main`; connect its other parts to that root. The same requirement applies to `MiddleTrack`.
 
-In `Motor6D` mode, the renderer connects each tread root to the chassis `Main` part. All parts in the tread template are unanchored, made massless, and have collision, touch, and query disabled. Keep the template's visual parts connected to its `Main` root with welds or equivalent joints. The Motor6D is initialized at the tread's current path position; while `Speed` is zero, its `Transform` is not updated. When `Speed` is non-zero, the renderer updates the transform to animate the tread around the track path. This mode is only available with `SimulationMode = "Serial"`.
+In `Motor6D` mode, the renderer connects each tread root to the chassis `Main` part. All parts in the tread template are unanchored, made massless, and have collision, touch, and query disabled. Keep the template's visual parts connected to its `Main` root with welds or equivalent joints. The Motor6D is initialized at the tread's current path position; while `Speed` is zero, its `Transform` is not updated. When `Speed` is non-zero, the renderer updates the transform to animate the tread around the track path. When using `SimulationMode = "Parallel"`, workers calculate tread target CFrames and apply Motor6D changes after synchronizing to the serial phase.
 
 ## Creating a track
 
