@@ -6,6 +6,7 @@ export type InitSettings = {
 export type TrackSettings = {
 	TrackModel: (Model | BasePart)?,
 	TrackLength: number,
+	TreadMode: ("BulkMoveTo" | "Motor6D")?,
 	TrackOffset: number?,
 	GroundCheck: boolean?,
 	GroundCheckDistance: number?,
@@ -25,10 +26,12 @@ export type TrackTreadData = {
 	Instance: Instance,
 	Root: BasePart,
 	VisualParts: { BasePart },
+	Motor: Motor6D?,
 
 	MiddleInstance: Instance?,
 	MiddleRoot: BasePart?,
 	MiddleVisualParts: { BasePart }?,
+	MiddleMotor: Motor6D?,
 }
 
 export type TrackVariables = {
