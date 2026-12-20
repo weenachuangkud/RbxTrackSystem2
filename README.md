@@ -13,6 +13,7 @@ TrackRenderer.Init()
 local settings = TrackRenderer.NewSettings()
 settings.TrackModel = ReplicatedStorage.Tracks.SimpleTrack
 settings.TrackLength = 0.65
+settings.TreadMode = "Motor6D" -- optional; default is "BulkMoveTo"
 settings.TrackOffset = 0
 settings.GroundCheck = true
 settings.GroundCheckDistance = 5
@@ -56,7 +57,7 @@ Set `ForceLOD` to `false` to return to automatic LOD.
 
 - Shared serial or VMsDispatcher-based parallel simulation.
 - Track handles managed through a module-level API.
-- Batched tread movement using `BulkMoveTo()`.
+- Batched tread movement using `BulkMoveTo()` by default, with optional Motor6D tread animation in Serial mode.
 - Detailed treads with generated low-detail geometry.
 - Optional one-ray-per-track ground checks to reduce tread clipping.
 - Optional ground-check debug visualization showing the ray origin, direction, and hit or miss.
