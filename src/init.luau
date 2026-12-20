@@ -185,6 +185,12 @@ end
 
 function module.new(trackSettings: TypeDef.TrackSettings, wheels: { Instance }): TypeDef.TrackHandle
 	assert(ActiveSimulation, "Call TrackRenderer.Init() before creating tracks")
+	assert(
+		trackSettings.TreadMode == nil
+			or trackSettings.TreadMode == "BulkMoveTo"
+			or trackSettings.TreadMode == "Motor6D",
+		"TrackSettings.TreadMode must be 'BulkMoveTo' or 'Motor6D'"
+	)
 
 	if SimulationMode == "Parallel" then
 		assert(
