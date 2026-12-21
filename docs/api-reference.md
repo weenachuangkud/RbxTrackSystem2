@@ -44,6 +44,13 @@ settings.TrackOffset = 0.1
 settings.GroundCheck = true
 settings.GroundCheckDistance = 5
 settings.GroundCheckHeight = 0.1
+settings.GroundCheckBlacklist = { "1_Idler" }
+settings.GroundCheckOverrides = {
+    ["2_RoadWheel"] = {
+        { Offset = Vector3.zero, Direction = -Vector3.yAxis },
+        { Offset = Vector3.new(0, -0.5, 0), Direction = Vector3.yAxis },
+    },
+}
 settings.GroundCheckDebug = true
 settings.GroundOffset = 0.1
 ```
@@ -53,9 +60,9 @@ settings.GroundOffset = 0.1
 | `TrackModel` | `(Model \| BasePart)?` | `nil` | Detailed tread template. Required before creating a track. |
 | `TrackLength` | `number` | `100` | Target length of each detailed tread segment, in studs. |
 | `TrackOffset` | `number?` | `0` | Moves the track path away from or toward the wheel centers, in studs. Positive values move outward; negative values move inward. |
-| `GroundCheck` | `boolean?` | `false` | Casts one downward ray per track from its lowest wheel and raises only tread segments that would penetrate the detected ground height. |
-| `GroundCheckDistance` | `number?` | `5` | Maximum downward ray length from the bottom edge of the wheel with the lowest center Y, in studs. |
-| `GroundCheckHeight` | `number?` | `0.1` | Moves the ray origin upward from the selected wheel's bottom edge, in studs. |
+| `GroundCheck` | `boolean?` | `false` | Checks every wheel by default and applies local ground corrections to nearby tread segments. |
+| `GroundCheckDistance` | `number?` | `5` | Ray length for each configured wheel sample, in studs. |
+| `GroundCheckHeight` | `number?` | `0.1` | Adds a local-Y offset to the default sample origin, in studs. Explicit override offsets are used as supplied. |
 | `GroundCheckDebug` | `boolean?` | `false` | Draws the ground-check ray. Orange marks the origin, green indicates a hit, and red indicates a miss. |
 | `GroundOffset` | `number?` | `0.1` | Extra clearance above the ground, in studs, when `GroundCheck` is enabled. |
 | `LowDetailPartWidth` | `number` | `1` | Width of generated low-detail parts. |
@@ -63,6 +70,33 @@ settings.GroundOffset = 0.1
 | `MiddleTrack` | `(Model \| BasePart)?` | `nil` | Optional additional tread template. |
 
 A template can be a `BasePart` or a `Model`. A model must contain a `BasePart` named `Main`; connect its other parts to that root. The same requirement applies to `MiddleTrack`.
+
+### Per-wheel ground-check configuration
+
+| Property | Type | Default | Description |
+|---|---|---:|---|
+| `GroundCheckBlacklist` | `{string}?` | `{}` | Wheel keys to exclude. Every wheel not listed is checked. |
+| `GroundCheckOverrides` | `{[string]: {GroundCheckSample}}?` | `{}` | Replaces the default sample list for the selected wheel. Each sample can set a local-space `Offset` and `Direction`. |
+
+Wheel keys accept:
+
+- `"1"` — wheel index 1.
+- `"1_Idler"` — wheel index 1, with its `Idler` name suffix verified.
+- `"Idler"` — resolve by name suffix. If multiple wheels share that suffix, a warning is issued and the ground-check configuration is not applied.
+
+Both `Offset` and `Direction` are local to the wheel and transformed through its `CFrame`. `Direction` defaults to `-Vector3.yAxis`. Multiple samples can be used on one wheel, including rays in opposite directions.
+
+```lua
+settings.GroundCheckBlacklist = { "1", "2_Idler" }
+settings.GroundCheckOverrides = {
+    ["3_RoadWheel"] = {
+        { Offset = Vector3.zero, Direction = -Vector3.yAxis },
+        { Offset = Vector3.new(0, -0.5, 0), Direction = Vector3.yAxis },
+    },
+}
+```
+
+Ground correction selects the nearest successful sample in the horizontal plane for each tread segment instead of sharing one ground height across the whole track. Debug mode draws every configured sample ray.
 
 ## Creating a track
 
