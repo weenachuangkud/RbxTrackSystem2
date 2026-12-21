@@ -72,7 +72,7 @@ A template can be a `BasePart` or a `Model`. A model must contain a `BasePart` n
 | Property | Type | Default | Description |
 |---|---|---:|---|
 | `GroundCheckBlacklist` | `{string}?` | `{}` | Wheel keys to exclude. Every wheel not listed is checked. |
-| `GroundCheckOverrides` | `{[string]: {GroundCheckSample}}?` | `{}` | Replaces the default sample list for the selected wheel. Each sample can set a local-space `Offset` and `Direction`, plus an optional `GroundOffset` for tread clearance from that sample's hit position. Omitted `GroundOffset` defaults to zero. |
+| `GroundCheckOverrides` | `{[string]: {GroundCheckSample}}?` | `{}` | Replaces the default sample list for the selected wheel. Each sample can set a local-space `Offset` and `Direction`, plus an optional `GroundOffset` for tread clearance from that sample's hit position. Positive values move the tread away from the ground; negative values move it toward the ground. Omitted `GroundOffset` defaults to zero. |
 
 Wheel keys accept:
 
@@ -145,6 +145,12 @@ TrackRenderer.UpdateData({
     IsActive = true,
     ForceLOD = false,
     GroundCheckDistance = 5,
+    GroundCheckBlacklist = { "1_Idler" },
+    GroundCheckOverrides = {
+        ["2_RoadWheel"] = {
+            { Offset = Vector3.zero, Direction = -Vector3.yAxis, GroundOffset = 0.1 },
+        },
+    },
 })
 ```
 
