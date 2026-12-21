@@ -252,7 +252,6 @@ end
 local function BuildLODParts(
 	trackData: TypeDef.TrackData,
 	points,
-	groundOffset: number,
 	groundSamples
 )
 	local partIndex = 0
@@ -453,14 +452,12 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 				variables.GroundCheckWheels,
 				variables.GroundCheckParams,
 				settings.GroundCheckDistance,
-				settings.GroundCheckHeight
-			)
+							)
 			else nil
 
 		BuildLODParts(
 			trackData,
 			points,
-			if settings.GroundCheck then settings.GroundOffset or 0 else 0,
 			groundSamples
 		)
 
@@ -471,9 +468,8 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 	local trackOffset = trackData.TrackSettings.TrackOffset or 0
 	local points = Utils.ReturnPoints(variables.Wheels, variables.WheelTypes, trackOffset)
 	local groundCheckParams = if trackData.TrackSettings.GroundCheck then variables.GroundCheckParams else nil
-	local groundOffset = trackData.TrackSettings.GroundOffset or 0
-	local groundSamples = if groundCheckParams
-		then Utils.GetGroundCheck(variables.GroundCheckWheels, groundCheckParams, trackData.TrackSettings.GroundCheckDistance, trackData.TrackSettings.GroundCheckHeight)
+		local groundSamples = if groundCheckParams
+		then Utils.GetGroundCheck(variables.GroundCheckWheels, groundCheckParams, trackData.TrackSettings.GroundCheckDistance, trackData.TrackSettings.GroundCheckDistance)
 		else nil
 
 	if trackData.TrackSettings.GroundCheckDebug and groundSamples then
