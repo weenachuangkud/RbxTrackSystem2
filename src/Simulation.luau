@@ -215,7 +215,6 @@ local function CreateLODPart(
 	trackData: TypeDef.TrackData,
 	targetCFrame: CFrame,
 	length: number,
-	groundOffset: number,
 	groundSamples,
 	partIndex: number
 )
@@ -245,7 +244,6 @@ local function CreateLODPart(
 		targetCFrame.Position,
 		targetCFrame,
 		lodPart.Size,
-		groundOffset,
 		groundSamples
 	)
 	lodPart.CFrame = targetCFrame + Vector3.new(0, correction, 0)
@@ -264,7 +262,7 @@ local function BuildLODParts(
 		end
 
 		partIndex += 1
-		CreateLODPart(trackData, targetCFrame, length, groundOffset, groundSamples, partIndex)
+		CreateLODPart(trackData, targetCFrame, length, groundSamples, partIndex)
 	end
 
 	for index = 1, #points - 1 do
@@ -414,17 +412,16 @@ local function InitializeTrackData(trackData: TypeDef.TrackData, wheelParts: { I
 	end
 
 	local points = Utils.ReturnPoints(wheels, wheelTypes, trackOffset)
-	local groundOffset = settings.GroundOffset or 0
-	local _, totalLength = GetTotalLength(points, trackOffset)
+		local _, totalLength = GetTotalLength(points, trackOffset)
 
 	assert(totalLength > EPSILON, "Calculated track path length must be greater than zero")
 
 	local numberOfParts = math.max(1, math.ceil(totalLength / settings.TrackLength))
 	ResizeTreads(trackData, numberOfParts)
 	local groundSamples = if settings.GroundCheck and variables.GroundCheckParams
-		then Utils.GetGroundCheck(variables.GroundCheckWheels, variables.GroundCheckParams, settings.GroundCheckDistance, settings.GroundCheckHeight)
+		then Utils.GetGroundCheck(variables.GroundCheckWheels, variables.GroundCheckParams, settings.GroundCheckDistance)
 		else nil
-	BuildLODParts(trackData, points, if settings.GroundCheck then groundOffset else 0, groundSamples)
+	BuildLODParts(trackData, points, groundSamples)
 end
 
 local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, cameraPosition: Vector3?, lowQuality: boolean)
@@ -512,7 +509,6 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 				midpoint,
 				targetCFrame,
 				tread.Root.Size,
-				groundOffset,
 				groundSamples
 			)
 			targetCFrame += Vector3.new(0, correction, 0)
@@ -533,7 +529,6 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 					middlePoint,
 					middleCFrame,
 					tread.MiddleRoot.Size,
-					groundOffset,
 					groundSamples
 				)
 				middleCFrame += Vector3.new(0, correction, 0)
@@ -649,11 +644,21 @@ function module.UpdateData(data: TypeDef.TrackUpdateData): boolean
 		trackData.TrackSettings.GroundCheckDistance = data.GroundCheckDistance
 	end
 
-	if data.GroundCheckHeight ~= nil then
-		assert(type(data.GroundCheckHeight) == "number", "GroundCheckHeight must be a number")
-		trackData.TrackSettings.GroundCheckHeight = data.GroundCheckHeight
+	if data.GroundCheckBlacklist ~= nil then
+		assert(type(data.GroundCheckBlacklist) == "table", "GroundCheckBlacklist must be a table")
+		trackData.TrackSettings.GroundCheckBlacklist = data.GroundCheckBlacklist
+	end
+	if data.GroundCheckOverrides ~= nil then
+		assert(type(data.GroundCheckOverrides) == "table", "GroundCheckOverrides must be a table")
+		trackData.TrackSettings.GroundCheckOverrides = data.GroundCheckOverrides
+	end
+	if data.GroundCheckBlacklist ~= nil or data.GroundCheckOverrides ~= nil then
+		trackData.Variables.GroundCheckWheels = if trackData.TrackSettings.GroundCheck
+			then Utils.ResolveGroundCheckWheels(trackData.Variables.Wheels, trackData.TrackSettings.GroundCheckBlacklist, trackData.TrackSettings.GroundCheckOverrides)
+			else {}
 	end
 
+	
 	if data.ForceLOD ~= nil then
 		assert(type(data.ForceLOD) == "boolean", "ForceLOD must be a boolean")
 		trackData.ForceLOD = data.ForceLOD
