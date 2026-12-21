@@ -20,7 +20,6 @@ export type TrackSettings = {
 	TrackOffset: number?,
 	GroundCheck: boolean?,
 	GroundCheckDistance: number?,
-	GroundCheckHeight: number?,
 	GroundCheckBlacklist: { string }?,
 	GroundCheckOverrides: { [string]: { GroundCheckSample } }?,
 	GroundCheckDebug: boolean?,
@@ -79,7 +78,8 @@ export type TrackUpdateData = {
 	IsActive: boolean?,
 	ForceLOD: boolean?,
 	GroundCheckDistance: number?,
-	GroundCheckHeight: number?,
+	GroundCheckBlacklist: { string }?,
+	GroundCheckOverrides: { [string]: { GroundCheckSample } }?,
 }
 
 return {}
