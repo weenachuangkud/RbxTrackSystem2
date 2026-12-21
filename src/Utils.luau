@@ -430,6 +430,10 @@ function module.ResolveGroundCheckWheels(
 			if not index then
 				return {}
 			end
+			if resolvedOverrides[index] then
+				warn(("[TrackRenderer] GroundCheckOverrides contains multiple keys for wheel '%s'."):format(wheels[index].Name))
+				return {}
+			end
 			assert(type(samples) == "table" and #samples > 0, "GroundCheckOverrides entries must contain at least one sample")
 
 			for _, sample in samples do
