@@ -542,33 +542,54 @@ local function CreateDebugRay(name: string, parent: Instance, color: Color3): Cy
 	return adornment
 end
 
-function module.UpdateGroundCheckDebug(id: number, origin: Vector3, direction: Vector3, hitPosition: Vector3?)
+function module.UpdateGroundCheckDebug(id: number, samples)
 	local debugParts = GroundDebugByID[id]
 	if not debugParts then
 		local trackFolder = Instance.new("Folder")
 		trackFolder.Name = tostring(id)
 		trackFolder.Parent = GetGroundDebugFolder()
-
 		debugParts = {
 			Folder = trackFolder,
-			Origin = CreateDebugSphere("Origin", trackFolder, Color3.fromRGB(255, 170, 0)),
-			Ray = CreateDebugRay("Ray", trackFolder, Color3.fromRGB(255, 60, 60)),
-			Hit = CreateDebugSphere("Hit", trackFolder, Color3.fromRGB(50, 255, 100)),
+			Samples = {},
 		}
 		GroundDebugByID[id] = debugParts
 	end
 
-	local rayEnd = hitPosition or (origin + direction)
-	local rayVector = rayEnd - origin
-	local visibleLength = rayVector.Magnitude
-	local midpoint = (origin + rayEnd) * 0.5
+	for index, sample in samples do
+		local sampleDebug = debugParts.Samples[index]
+		if not sampleDebug then
+			local sampleFolder = Instance.new("Folder")
+			sampleFolder.Name = tostring(index)
+			sampleFolder.Parent = debugParts.Folder
+			sampleDebug = {
+				Folder = sampleFolder,
+				Origin = CreateDebugSphere("Origin", sampleFolder, Color3.fromRGB(255, 170, 0)),
+				Ray = CreateDebugRay("Ray", sampleFolder, Color3.fromRGB(255, 60, 60)),
+				Hit = CreateDebugSphere("Hit", sampleFolder, Color3.fromRGB(50, 255, 100)),
+			}
+			debugParts.Samples[index] = sampleDebug
+		end
 
-	debugParts.Origin.CFrame = CFrame.new(origin)
-	debugParts.Ray.Height = math.max(visibleLength, 0.01)
-	debugParts.Ray.CFrame = CFrame.lookAt(midpoint, rayEnd)
-	debugParts.Ray.Color3 = if hitPosition then Color3.fromRGB(50, 255, 100) else Color3.fromRGB(255, 60, 60)
-	debugParts.Hit.CFrame = CFrame.new(rayEnd)
-	debugParts.Hit.Transparency = if hitPosition then 0 else 1
+		local rayEnd = sample.HitPosition or (sample.Origin + sample.Direction)
+		local rayVector = rayEnd - sample.Origin
+		local visibleLength = rayVector.Magnitude
+		local midpoint = (sample.Origin + rayEnd) * 0.5
+
+		sampleDebug.Origin.CFrame = CFrame.new(sample.Origin)
+		sampleDebug.Ray.Height = math.max(visibleLength, 0.01)
+		sampleDebug.Ray.CFrame = CFrame.lookAt(midpoint, rayEnd)
+		sampleDebug.Ray.Color3 = if sample.HitPosition then Color3.fromRGB(50, 255, 100) else Color3.fromRGB(255, 60, 60)
+		sampleDebug.Hit.CFrame = CFrame.new(rayEnd)
+		sampleDebug.Hit.Transparency = if sample.HitPosition then 0 else 1
+	end
+
+	for index = #samples + 1, #debugParts.Samples do
+		local sampleDebug = debugParts.Samples[index]
+		if sampleDebug then
+			sampleDebug.Folder:Destroy()
+			debugParts.Samples[index] = nil
+		end
+	end
 end
 
 function module.ClearGroundCheckDebug(id: number)
