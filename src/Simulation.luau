@@ -451,8 +451,8 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 			then Utils.GetGroundCheck(
 				variables.GroundCheckWheels,
 				variables.GroundCheckParams,
-				settings.GroundCheckDistance,
-							)
+				settings.GroundCheckDistance
+			)
 			else nil
 
 		BuildLODParts(
