@@ -117,10 +117,8 @@ local function ValidateUpdateData(data: TypeDef.TrackUpdateData)
 	if data.GroundCheckDistance ~= nil then
 		assert(type(data.GroundCheckDistance) == "number" and data.GroundCheckDistance >= 0, "GroundCheckDistance must be a non-negative number")
 	end
-
-	if data.GroundCheckHeight ~= nil then
-		assert(type(data.GroundCheckHeight) == "number", "GroundCheckHeight must be a number")
-	end
+	if data.GroundCheckBlacklist ~= nil then assert(type(data.GroundCheckBlacklist) == "table", "GroundCheckBlacklist must be a table") end
+	if data.GroundCheckOverrides ~= nil then assert(type(data.GroundCheckOverrides) == "table", "GroundCheckOverrides must be a table") end
 
 	if data.IsActive ~= nil then
 		assert(type(data.IsActive) == "boolean", "IsActive must be a boolean")
@@ -138,11 +136,9 @@ function module.NewSettings(): TypeDef.TrackSettings
 		TrackOffset = 0,
 		GroundCheck = false,
 		GroundCheckDistance = 5,
-		GroundCheckHeight = 0.1,
 		GroundCheckBlacklist = {},
 		GroundCheckOverrides = {},
 		GroundCheckDebug = false,
-		GroundOffset = 0.1,
 		LowDetailPartWidth = 1,
 		LowDetailPartHeight = 1,
 		MiddleTrack = nil,
