@@ -462,8 +462,8 @@ local function UpdateTrack(
 			then Utils.GetGroundCheck(
 				variables.GroundCheckWheels,
 				variables.GroundCheckParams,
-				settings.GroundCheckDistance,
-							)
+				settings.GroundCheckDistance
+			)
 			else nil
 
 		BuildLODParts(
