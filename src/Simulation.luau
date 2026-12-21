@@ -216,7 +216,7 @@ local function CreateLODPart(
 	targetCFrame: CFrame,
 	length: number,
 	groundOffset: number,
-	groundSamples: number?,
+	groundSamples,
 	partIndex: number
 )
 	if length <= EPSILON then
@@ -255,7 +255,7 @@ local function BuildLODParts(
 	trackData: TypeDef.TrackData,
 	points,
 	groundOffset: number,
-	groundSamples: number?
+	groundSamples
 )
 	local partIndex = 0
 	local function AddLODPart(targetCFrame: CFrame, length: number)
@@ -604,6 +604,7 @@ function module.AddTrack(trackSettings: TypeDef.TrackSettings, wheelParts: { Ins
 			LODParts = {},
 			MainPart = nil,
 			GroundCheckParams = nil,
+			GroundCheckWheels = {},
 			LodActivated = false,
 		},
 
