@@ -347,6 +347,33 @@ function module.LerpThroughPoints(t: number, lengthtable: { Point }, totallength
 	return p1:Lerp(p2, segmentT), wheel.CFrame.RightVector
 end
 
+local function ResolveWheelBlacklistKeys(wheels: { BasePart }, key: string): { number }?
+	if type(key) ~= "string" then
+		warn("[TrackRenderer] GroundCheckBlacklist wheel keys must be strings.")
+		return nil
+	end
+
+	if string.match(key, "^%d+$") or string.match(key, "^%d+_.+$") then
+		local index = ResolveWheelKey(wheels, key, "GroundCheckBlacklist")
+		return if index then { index } else nil
+	end
+
+	local matches = {}
+	for index, wheel in wheels do
+		local actualName = string.match(wheel.Name, "^%d+_(.+)$")
+		if actualName == key then
+			table.insert(matches, index)
+		end
+	end
+
+	if #matches == 0 then
+		ResolveWheelKey(wheels, key, "GroundCheckBlacklist")
+		return nil
+	end
+
+	return matches
+end
+
 local function ResolveWheelKey(wheels: { BasePart }, key: string, settingName: string): number?
 	if type(key) ~= "string" then
 		warn(("[TrackRenderer] %s wheel keys must be strings."):format(settingName))
@@ -416,11 +443,14 @@ function module.ResolveGroundCheckWheels(
 
 	if blacklist then
 		for _, key in blacklist do
-			local index = ResolveWheelKey(wheels, key, "GroundCheckBlacklist")
-			if not index then
+			local indices = ResolveWheelBlacklistKeys(wheels, key)
+			if not indices then
 				return {}
 			end
-			blacklisted[index] = true
+
+			for _, index in indices do
+				blacklisted[index] = true
+			end
 		end
 	end
 
