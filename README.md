@@ -16,7 +16,6 @@ settings.TrackLength = 0.65
 settings.TrackOffset = 0
 settings.GroundCheck = true
 settings.GroundCheckDistance = 5
-settings.GroundCheckHeight = 0.1
 settings.GroundCheckBlacklist = { "1_Idler" }
 settings.GroundCheckOverrides = {
     ["2_RoadWheel"] = {
@@ -31,7 +30,6 @@ settings.GroundCheckOverrides = {
     },
 }
 settings.GroundCheckDebug = true
-settings.GroundOffset = 0.1
 
 local track = TrackRenderer.new(settings, workspace.Tank:GetChildren())
 
@@ -59,8 +57,7 @@ Wheel keys support three formats:
 Each sample's `Offset` and `Direction` are local to the wheel and are
 transformed through its current `CFrame`. Direction defaults to local
 `-Vector3.yAxis`. The global `GroundCheckDistance` controls ray length.
-`GroundCheckHeight` adjusts the default sample's local Y offset; explicit
-override offsets are used as supplied.
+Each sample's optional `GroundOffset` controls tread clearance from that sample's hit position. If omitted, it defaults to zero.
 
 ```lua
 settings.GroundCheck = true
