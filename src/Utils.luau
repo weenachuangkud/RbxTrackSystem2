@@ -430,6 +430,7 @@ function module.ResolveGroundCheckWheels(
 				assert(type(sample) == "table", "Ground-check samples must be tables")
 				assert(sample.Offset == nil or typeof(sample.Offset) == "Vector3", "Ground-check sample Offset must be a Vector3")
 				assert(sample.Direction == nil or (typeof(sample.Direction) == "Vector3" and sample.Direction.Magnitude > 0), "Ground-check sample Direction must be a non-zero Vector3")
+				assert(sample.GroundOffset == nil or type(sample.GroundOffset) == "number", "Ground-check sample GroundOffset must be a number")
 			end
 
 			for _, index in indices do
@@ -459,11 +460,9 @@ end
 function module.GetGroundCheck(
 	wheelConfigs,
 	raycastParams: RaycastParams,
-	groundCheckDistance: number?,
-	groundCheckHeight: number?
+	groundCheckDistance: number?
 )
 	local distance = math.max(groundCheckDistance or 5, 0)
-	local height = groundCheckHeight or 0
 	local results = {}
 
 	if distance <= 0 then
@@ -476,7 +475,7 @@ function module.GetGroundCheck(
 		if not samples then
 			samples = {
 				{
-					Offset = Vector3.new(0, -wheel.Size.Y * 0.5 + height, 0),
+					Offset = Vector3.new(0, -wheel.Size.Y * 0.5, 0),
 					Direction = -Vector3.yAxis,
 				},
 			}
@@ -616,10 +615,10 @@ function module.GetGroundCorrection(
 	position: Vector3,
 	targetCFrame: CFrame,
 	partSize: Vector3,
-	groundOffset: number,
 	groundSamples
 ): number
 	local nearestGroundY = nil
+	local nearestGroundOffset = 0
 	local nearestDistance = math.huge
 
 	for _, sample in groundSamples or {} do
@@ -629,6 +628,7 @@ function module.GetGroundCorrection(
 			if distance < nearestDistance then
 				nearestDistance = distance
 				nearestGroundY = sample.HitPosition.Y
+				nearestGroundOffset = sample.GroundOffset or 0
 			end
 		end
 	end
@@ -644,7 +644,7 @@ function module.GetGroundCorrection(
 	) / 2
 
 	local bottomY = position.Y - halfHeight
-	return math.max(0, nearestGroundY + groundOffset - bottomY)
+	return math.max(0, nearestGroundY + nearestGroundOffset - bottomY)
 end
 
 return module
