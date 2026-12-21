@@ -348,6 +348,11 @@ function module.LerpThroughPoints(t: number, lengthtable: { Point }, totallength
 end
 
 local function ResolveWheelKey(wheels: { BasePart }, key: string, settingName: string): number?
+	if type(key) ~= "string" then
+		warn(("[TrackRenderer] %s wheel keys must be strings."):format(settingName))
+		return nil
+	end
+
 	local indexString, expectedName = string.match(key, "^(%d+)_(.+)$")
 	if indexString then
 		local index = tonumber(indexString)
@@ -460,6 +465,10 @@ function module.GetGroundCheck(
 	local distance = math.max(groundCheckDistance or 5, 0)
 	local height = groundCheckHeight or 0
 	local results = {}
+
+	if distance <= 0 then
+		return results
+	end
 
 	for _, wheelConfig in wheelConfigs do
 		local wheel = wheelConfig.Wheel
