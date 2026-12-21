@@ -6,6 +6,7 @@ export type InitSettings = {
 export type GroundCheckSample = {
 	Offset: Vector3?,
 	Direction: Vector3?,
+	GroundOffset: number?,
 }
 
 export type GroundCheckWheel = {
@@ -23,7 +24,6 @@ export type TrackSettings = {
 	GroundCheckBlacklist: { string }?,
 	GroundCheckOverrides: { [string]: { GroundCheckSample } }?,
 	GroundCheckDebug: boolean?,
-	GroundOffset: number?,
 	LowDetailPartWidth: number,
 	LowDetailPartHeight: number,
 	MiddleTrack: (Model | BasePart)?,
