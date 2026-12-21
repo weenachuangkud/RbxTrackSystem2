@@ -82,7 +82,7 @@ Wheel keys accept:
 
 - `"1"` — wheel index 1.
 - `"1_Idler"` — wheel index 1, with its `Idler` name suffix verified.
-- `"Idler"` — resolve by name suffix. If multiple wheels share that suffix, a warning is issued and the ground-check configuration is not applied.
+- `"Idler"` — resolve by name suffix. In `GroundCheckBlacklist`, all wheels with that suffix are excluded. In `GroundCheckOverrides`, duplicate suffixes are ambiguous, so a warning is issued and that override is not applied.
 
 Both `Offset` and `Direction` are local to the wheel and transformed through its `CFrame`. `Direction` defaults to `-Vector3.yAxis`. Multiple samples can be used on one wheel, including rays in opposite directions.
 
