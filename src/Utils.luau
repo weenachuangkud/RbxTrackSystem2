@@ -347,34 +347,7 @@ function module.LerpThroughPoints(t: number, lengthtable: { Point }, totallength
 	return p1:Lerp(p2, segmentT), wheel.CFrame.RightVector
 end
 
-local function ResolveWheelBlacklistKeys(wheels: { BasePart }, key: string): { number }?
-	if type(key) ~= "string" then
-		warn("[TrackRenderer] GroundCheckBlacklist wheel keys must be strings.")
-		return nil
-	end
-
-	if string.match(key, "^%d+$") or string.match(key, "^%d+_.+$") then
-		local index = ResolveWheelKey(wheels, key, "GroundCheckBlacklist")
-		return if index then { index } else nil
-	end
-
-	local matches = {}
-	for index, wheel in wheels do
-		local actualName = string.match(wheel.Name, "^%d+_(.+)$")
-		if actualName == key then
-			table.insert(matches, index)
-		end
-	end
-
-	if #matches == 0 then
-		ResolveWheelKey(wheels, key, "GroundCheckBlacklist")
-		return nil
-	end
-
-	return matches
-end
-
-local function ResolveWheelKey(wheels: { BasePart }, key: string, settingName: string): number?
+local function ResolveWheelKeys(wheels: { BasePart }, key: string, settingName: string): { number }?
 	if type(key) ~= "string" then
 		warn(("[TrackRenderer] %s wheel keys must be strings."):format(settingName))
 		return nil
@@ -395,42 +368,33 @@ local function ResolveWheelKey(wheels: { BasePart }, key: string, settingName: s
 			return nil
 		end
 
-		return index
+		return { index }
 	end
 
 	if string.match(key, "^%d+$") then
 		local index = tonumber(key)
 		if index and wheels[index] then
-			return index
+			return { index }
 		end
 
 		warn(("[TrackRenderer] %s references missing wheel index '%s'."):format(settingName, key))
 		return nil
 	end
 
-	local foundIndex = nil
+	local matches = {}
 	for index, wheel in wheels do
 		local actualName = string.match(wheel.Name, "^%d+_(.+)$")
 		if actualName == key then
-			if foundIndex then
-				warn(("[TrackRenderer] %s cannot resolve '%s': wheels '%s' and '%s' have identical names."):format(
-					settingName,
-					key,
-					wheels[foundIndex].Name,
-					wheel.Name
-				))
-				return nil
-			end
-
-			foundIndex = index
+			table.insert(matches, index)
 		end
 	end
 
-	if not foundIndex then
+	if #matches == 0 then
 		warn(("[TrackRenderer] %s references unknown wheel '%s'."):format(settingName, key))
+		return nil
 	end
 
-	return foundIndex
+	return matches
 end
 
 function module.ResolveGroundCheckWheels(
@@ -443,7 +407,7 @@ function module.ResolveGroundCheckWheels(
 
 	if blacklist then
 		for _, key in blacklist do
-			local indices = ResolveWheelBlacklistKeys(wheels, key)
+			local indices = ResolveWheelKeys(wheels, key, "GroundCheckBlacklist")
 			if not indices then
 				return {}
 			end
@@ -456,12 +420,8 @@ function module.ResolveGroundCheckWheels(
 
 	if overrides then
 		for key, samples in overrides do
-			local index = ResolveWheelKey(wheels, key, "GroundCheckOverrides")
-			if not index then
-				return {}
-			end
-			if resolvedOverrides[index] then
-				warn(("[TrackRenderer] GroundCheckOverrides contains multiple keys for wheel '%s'."):format(wheels[index].Name))
+			local indices = ResolveWheelKeys(wheels, key, "GroundCheckOverrides")
+			if not indices then
 				return {}
 			end
 			assert(type(samples) == "table" and #samples > 0, "GroundCheckOverrides entries must contain at least one sample")
@@ -472,7 +432,13 @@ function module.ResolveGroundCheckWheels(
 				assert(sample.Direction == nil or (typeof(sample.Direction) == "Vector3" and sample.Direction.Magnitude > 0), "Ground-check sample Direction must be a non-zero Vector3")
 			end
 
-			resolvedOverrides[index] = samples
+			for _, index in indices do
+				if resolvedOverrides[index] then
+					warn(("[TrackRenderer] GroundCheckOverrides contains multiple keys for wheel '%s'."):format(wheels[index].Name))
+					return {}
+				end
+				resolvedOverrides[index] = samples
+			end
 		end
 	end
 
