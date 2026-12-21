@@ -10,6 +10,8 @@ export type TrackSettings = {
 	GroundCheck: boolean?,
 	GroundCheckDistance: number?,
 	GroundCheckHeight: number?,
+	GroundCheckBlacklist: { string }?,
+	GroundCheckOverrides: { [string]: { { Offset: Vector3?, Direction: Vector3? } } }?,
 	GroundCheckDebug: boolean?,
 	GroundOffset: number?,
 	LowDetailPartWidth: number,
@@ -39,6 +41,7 @@ export type TrackVariables = {
 	LODParts: { BasePart },
 	MainPart: BasePart?,
 	GroundCheckParams: RaycastParams?,
+	GroundCheckWheels: { any },
 	LodActivated: boolean,
 }
 
