@@ -139,6 +139,8 @@ function module.NewSettings(): TypeDef.TrackSettings
 		GroundCheck = false,
 		GroundCheckDistance = 5,
 		GroundCheckHeight = 0.1,
+		GroundCheckBlacklist = {},
+		GroundCheckOverrides = {},
 		GroundCheckDebug = false,
 		GroundOffset = 0.1,
 		LowDetailPartWidth = 1,
