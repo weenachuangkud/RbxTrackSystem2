@@ -482,7 +482,7 @@ local function UpdateTrack(
 	local points = Utils.ReturnPoints(variables.Wheels, variables.WheelTypes, trackOffset)
 	local groundCheckParams = if trackData.TrackSettings.GroundCheck then variables.GroundCheckParams else nil
 		local groundSamples = if groundCheckParams
-		then Utils.GetGroundCheck(variables.GroundCheckWheels, groundCheckParams, trackData.TrackSettings.GroundCheckDistance, trackData.TrackSettings.GroundCheckDistance)
+		then Utils.GetGroundCheck(variables.GroundCheckWheels, groundCheckParams, trackData.TrackSettings.GroundCheckDistance)
 		else nil
 
 	if trackData.TrackSettings.GroundCheckDebug and groundSamples then
