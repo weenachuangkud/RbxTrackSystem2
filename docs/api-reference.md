@@ -43,7 +43,6 @@ settings.TrackLength = 0.65
 settings.TrackOffset = 0.1
 settings.GroundCheck = true
 settings.GroundCheckDistance = 5
-settings.GroundCheckHeight = 0.1
 settings.GroundCheckBlacklist = { "1_Idler" }
 settings.GroundCheckOverrides = {
     ["2_RoadWheel"] = {
@@ -52,7 +51,6 @@ settings.GroundCheckOverrides = {
     },
 }
 settings.GroundCheckDebug = true
-settings.GroundOffset = 0.1
 ```
 
 | Property | Type | Default | Description |
@@ -62,9 +60,7 @@ settings.GroundOffset = 0.1
 | `TrackOffset` | `number?` | `0` | Moves the track path away from or toward the wheel centers, in studs. Positive values move outward; negative values move inward. |
 | `GroundCheck` | `boolean?` | `false` | Checks every wheel by default and applies local ground corrections to nearby tread segments. |
 | `GroundCheckDistance` | `number?` | `5` | Ray length for each configured wheel sample, in studs. |
-| `GroundCheckHeight` | `number?` | `0.1` | Adds a local-Y offset to the default sample origin, in studs. Explicit override offsets are used as supplied. |
 | `GroundCheckDebug` | `boolean?` | `false` | Draws the ground-check ray. Orange marks the origin, green indicates a hit, and red indicates a miss. |
-| `GroundOffset` | `number?` | `0.1` | Extra clearance above the ground, in studs, when `GroundCheck` is enabled. |
 | `LowDetailPartWidth` | `number` | `1` | Width of generated low-detail parts. |
 | `LowDetailPartHeight` | `number` | `1` | Height of generated low-detail parts. |
 | `MiddleTrack` | `(Model \| BasePart)?` | `nil` | Optional additional tread template. |
@@ -76,7 +72,7 @@ A template can be a `BasePart` or a `Model`. A model must contain a `BasePart` n
 | Property | Type | Default | Description |
 |---|---|---:|---|
 | `GroundCheckBlacklist` | `{string}?` | `{}` | Wheel keys to exclude. Every wheel not listed is checked. |
-| `GroundCheckOverrides` | `{[string]: {GroundCheckSample}}?` | `{}` | Replaces the default sample list for the selected wheel. Each sample can set a local-space `Offset` and `Direction`. |
+| `GroundCheckOverrides` | `{[string]: {GroundCheckSample}}?` | `{}` | Replaces the default sample list for the selected wheel. Each sample can set a local-space `Offset` and `Direction`, plus an optional `GroundOffset` for tread clearance from that sample's hit position. Omitted `GroundOffset` defaults to zero. |
 
 Wheel keys accept:
 
@@ -160,7 +156,8 @@ TrackRenderer.UpdateData({
 | `IsActive` | `boolean?` | Unchanged | Starts or stops rendering the track. |
 | `ForceLOD` | `boolean?` | `false` | Forces low-detail rendering when true; false returns to automatic LOD. |
 | `GroundCheckDistance` | `number?` | Unchanged | Changes the maximum downward ground-check ray length for this track at runtime. |
-| `GroundCheckHeight` | `number?` | Unchanged | Moves the ray origin upward from the selected wheel's bottom edge, in studs. |
+| `GroundCheckBlacklist` | `{string}?` | Unchanged | Replaces the wheel blacklist at runtime; pass `{}` to clear it. |
+| `GroundCheckOverrides` | `{[string]: {GroundCheckSample}}?` | Unchanged | Replaces per-wheel samples at runtime; pass `{}` to clear overrides. |
 
 Returns `true` if the track is known to the selected simulation, otherwise `false`. In Parallel mode, the update is dispatched asynchronously to the owning worker.
 
