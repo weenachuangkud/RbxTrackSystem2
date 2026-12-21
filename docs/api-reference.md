@@ -82,9 +82,9 @@ Wheel keys accept:
 
 - `"1"` — wheel index 1.
 - `"1_Idler"` — wheel index 1, with its `Idler` name suffix verified.
-- `"Idler"` — resolve by name suffix. In `GroundCheckBlacklist`, all wheels with that suffix are excluded. In `GroundCheckOverrides`, duplicate suffixes are ambiguous, so a warning is issued and that override is not applied.
+- `"Idler"` — resolve every wheel with that name suffix. In `GroundCheckBlacklist`, all matches are excluded. In `GroundCheckOverrides`, the same sample configuration is applied to all matches.
 
-Both `Offset` and `Direction` are local to the wheel and transformed through its `CFrame`. `Direction` defaults to `-Vector3.yAxis`. Multiple samples can be used on one wheel, including rays in opposite directions.
+A name-suffix key can match multiple wheels; the same override sample list is applied to every match. Do not configure the same wheel through multiple override keys. Both `Offset` and `Direction` are local to the wheel and transformed through its `CFrame`. `Direction` defaults to `-Vector3.yAxis`. Multiple samples can be used on one wheel, including rays in opposite directions.
 
 ```lua
 settings.GroundCheckBlacklist = { "1", "2_Idler" }
