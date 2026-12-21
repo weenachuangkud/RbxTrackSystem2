@@ -496,7 +496,7 @@ function module.GetGroundCheck(
 				Direction = direction,
 				Result = result,
 				HitPosition = if result then result.Position else nil,
-				Normal = if result then result.Normal else nil,
+				-- Normal = if result then result.Normal else nil,
 				GroundOffset = sample.GroundOffset or 0,
 			})
 		end
