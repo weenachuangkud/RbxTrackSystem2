@@ -392,11 +392,13 @@ local function InitializeTrackData(trackData: TypeDef.TrackData, wheelParts: { I
 	variables.MainPart = mainPart
 	variables.Wheels = wheels
 	variables.WheelTypes = wheelTypes
-	variables.GroundCheckWheels = Utils.ResolveGroundCheckWheels(
-		wheels,
-		settings.GroundCheckBlacklist,
-		settings.GroundCheckOverrides
-	)
+	variables.GroundCheckWheels = if settings.GroundCheck
+		then Utils.ResolveGroundCheckWheels(
+			wheels,
+			settings.GroundCheckBlacklist,
+			settings.GroundCheckOverrides
+		)
+		else {}
 
 	local trackFolder = Instance.new("Folder")
 	trackFolder.Name = tostring(trackData.ID)
