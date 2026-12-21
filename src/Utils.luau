@@ -347,49 +347,152 @@ function module.LerpThroughPoints(t: number, lengthtable: { Point }, totallength
 	return p1:Lerp(p2, segmentT), wheel.CFrame.RightVector
 end
 
-function module.GetGroundCheck(
-	wheels: { BasePart },
-	raycastParams: RaycastParams,
-	groundCheckDistance: number?,
-	groundCheckHeight: number?
-): (Vector3?, Vector3?, RaycastResult?)
-	local lowestWheel = nil
-	local lowestWheelY = math.huge
+local function ResolveWheelKey(wheels: { BasePart }, key: string, settingName: string): number?
+	local indexString, expectedName = string.match(key, "^(%d+)_(.+)$")
+	if indexString then
+		local index = tonumber(indexString)
+		local wheel = index and wheels[index]
+		if not wheel then
+			warn(("[TrackRenderer] %s references missing wheel index '%s'."):format(settingName, indexString))
+			return nil
+		end
 
-	for _, wheel in wheels do
-		if wheel.Position.Y < lowestWheelY then
-			lowestWheel = wheel
-			lowestWheelY = wheel.Position.Y
+		local actualName = string.match(wheel.Name, "^%d+_(.+)$")
+		if expectedName ~= actualName then
+			warn(("[TrackRenderer] %s key '%s' does not match wheel '%s'."):format(settingName, key, wheel.Name))
+			return nil
+		end
+
+		return index
+	end
+
+	if string.match(key, "^%d+$") then
+		local index = tonumber(key)
+		if index and wheels[index] then
+			return index
+		end
+
+		warn(("[TrackRenderer] %s references missing wheel index '%s'."):format(settingName, key))
+		return nil
+	end
+
+	local foundIndex = nil
+	for index, wheel in wheels do
+		local actualName = string.match(wheel.Name, "^%d+_(.+)$")
+		if actualName == key then
+			if foundIndex then
+				warn(("[TrackRenderer] %s cannot resolve '%s': wheels '%s' and '%s' have identical names."):format(
+					settingName,
+					key,
+					wheels[foundIndex].Name,
+					wheel.Name
+				))
+				return nil
+			end
+
+			foundIndex = index
 		end
 	end
 
-	if not lowestWheel then
-		return nil, nil, nil
+	if not foundIndex then
+		warn(("[TrackRenderer] %s references unknown wheel '%s'."):format(settingName, key))
 	end
 
-	local halfSize = lowestWheel.Size * 0.5
-	local verticalExtent =
-		math.abs(lowestWheel.CFrame.RightVector.Y) * halfSize.X
-		+ math.abs(lowestWheel.CFrame.UpVector.Y) * halfSize.Y
-		+ math.abs(lowestWheel.CFrame.LookVector.Y) * halfSize.Z
-	local distance = math.max(groundCheckDistance or 5, 0)
-	local height = groundCheckHeight or 0
-	local bottomY = lowestWheel.Position.Y - verticalExtent
-	local origin = Vector3.new(lowestWheel.Position.X, bottomY + height, lowestWheel.Position.Z)
-	local direction = Vector3.new(0, -distance, 0)
-	local result = workspace:Raycast(origin, direction, raycastParams)
-
-	return origin, direction, result
+	return foundIndex
 end
 
-function module.GetGroundY(
+function module.ResolveGroundCheckWheels(
 	wheels: { BasePart },
+	blacklist: { string }?,
+	overrides: { [string]: { { Offset: Vector3?, Direction: Vector3? } } }?
+)
+	local blacklisted = {}
+	local resolvedOverrides = {}
+
+	if blacklist then
+		for _, key in blacklist do
+			local index = ResolveWheelKey(wheels, key, "GroundCheckBlacklist")
+			if not index then
+				return {}
+			end
+			blacklisted[index] = true
+		end
+	end
+
+	if overrides then
+		for key, samples in overrides do
+			local index = ResolveWheelKey(wheels, key, "GroundCheckOverrides")
+			if not index then
+				return {}
+			end
+			assert(type(samples) == "table" and #samples > 0, "GroundCheckOverrides entries must contain at least one sample")
+
+			for _, sample in samples do
+				assert(type(sample) == "table", "Ground-check samples must be tables")
+				assert(sample.Offset == nil or typeof(sample.Offset) == "Vector3", "Ground-check sample Offset must be a Vector3")
+				assert(sample.Direction == nil or (typeof(sample.Direction) == "Vector3" and sample.Direction.Magnitude > 0), "Ground-check sample Direction must be a non-zero Vector3")
+			end
+
+			resolvedOverrides[index] = samples
+		end
+	end
+
+	local resolved = {}
+	for index, wheel in wheels do
+		if not blacklisted[index] then
+			table.insert(resolved, {
+				Index = index,
+				Wheel = wheel,
+				Samples = resolvedOverrides[index],
+			})
+		end
+	end
+
+	return resolved
+end
+
+function module.GetGroundCheck(
+	wheelConfigs,
 	raycastParams: RaycastParams,
 	groundCheckDistance: number?,
 	groundCheckHeight: number?
-): number?
-	local _, _, result = module.GetGroundCheck(wheels, raycastParams, groundCheckDistance, groundCheckHeight)
-	return if result then result.Position.Y else nil
+)
+	local distance = math.max(groundCheckDistance or 5, 0)
+	local height = groundCheckHeight or 0
+	local results = {}
+
+	for _, wheelConfig in wheelConfigs do
+		local wheel = wheelConfig.Wheel
+		local samples = wheelConfig.Samples
+		if not samples then
+			samples = {
+				{
+					Offset = Vector3.new(0, -wheel.Size.Y * 0.5 + height, 0),
+					Direction = -Vector3.yAxis,
+				},
+			}
+		end
+
+		for sampleIndex, sample in samples do
+			local offset = sample.Offset or Vector3.zero
+			local localDirection = sample.Direction or -Vector3.yAxis
+			local origin = wheel.CFrame:PointToWorldSpace(offset)
+			local direction = wheel.CFrame:VectorToWorldSpace(localDirection.Unit) * distance
+			local result = workspace:Raycast(origin, direction, raycastParams)
+
+			table.insert(results, {
+				Wheel = wheel,
+				WheelIndex = wheelConfig.Index,
+				SampleIndex = sampleIndex,
+				Origin = origin,
+				Direction = direction,
+				Result = result,
+				HitPosition = if result then result.Position else nil,
+			})
+		end
+	end
+
+	return results
 end
 
 local GroundDebugFolder: Folder? = nil
@@ -483,9 +586,23 @@ function module.GetGroundCorrection(
 	targetCFrame: CFrame,
 	partSize: Vector3,
 	groundOffset: number,
-	groundY: number?
+	groundSamples
 ): number
-	if groundY == nil then
+	local nearestGroundY = nil
+	local nearestDistance = math.huge
+
+	for _, sample in groundSamples or {} do
+		if sample.HitPosition then
+			local difference = sample.HitPosition - position
+			local distance = difference.X * difference.X + difference.Z * difference.Z
+			if distance < nearestDistance then
+				nearestDistance = distance
+				nearestGroundY = sample.HitPosition.Y
+			end
+		end
+	end
+
+	if nearestGroundY == nil then
 		return 0
 	end
 
@@ -496,7 +613,7 @@ function module.GetGroundCorrection(
 	) / 2
 
 	local bottomY = position.Y - halfHeight
-	return math.max(0, groundY + groundOffset - bottomY)
+	return math.max(0, nearestGroundY + groundOffset - bottomY)
 end
 
 return module
