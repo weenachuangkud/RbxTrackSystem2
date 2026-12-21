@@ -53,9 +53,8 @@ Wheel keys support three formats:
 
 - `"1"`: wheel at index 1.
 - `"1_Idler"`: wheel at index 1, verifying that its name suffix is `Idler`.
-- `"Idler"`: find wheels by their name suffix. In the blacklist, every wheel
-  with that suffix is excluded. In overrides, duplicate suffixes are ambiguous
-  and produce a warning; that override is not applied.
+- `"Idler"`: find every wheel with that name suffix. Blacklists exclude all
+  matches, and overrides apply to all matches.
 
 Each sample's `Offset` and `Direction` are local to the wheel and are
 transformed through its current `CFrame`. Direction defaults to local
