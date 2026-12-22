@@ -296,9 +296,9 @@ function module.LerpThroughPoints(
 	lengthtable: { Point },
 	totallength: number,
 	TrackOffset: number?
-): (Vector3, Vector3, Vector3, boolean)
+): (Vector3, Vector3, boolean)
 	if #lengthtable == 0 or totallength <= 0 then
-		return Vector3.zero, Vector3.zero, Vector3.zero, false
+		return Vector3.zero, Vector3.zero, false
 	end
 
 	local target = (t % 1) * totallength
@@ -320,7 +320,7 @@ function module.LerpThroughPoints(
 	local previousLength = if low > 1 then lengthtable[low - 1][4] :: number else 0
 	local segmentLength = segment[1] :: number
 	if segmentLength <= 1e-8 then
-		return Vector3.zero, Vector3.zero, Vector3.zero, false
+		return Vector3.zero, Vector3.zero, false
 	end
 
 	local segmentT = math.clamp((target - previousLength) / segmentLength, 0, 1)
@@ -333,8 +333,6 @@ function module.LerpThroughPoints(
 		local wheel = pointData[1] :: BasePart
 		local center = module.Vector3ToVector(wheel.Position)
 		local radius = wheel.Size.Z / 2 + (TrackOffset or 0)
-		local arcLookVector = module.Vector3ToVector(wheel.CFrame.RightVector) * -1
-
 		local arcPoint = module.CreateCircularArc(
 			center,
 			p1,
@@ -344,28 +342,13 @@ function module.LerpThroughPoints(
 			segmentT
 		)
 
-		local v1 = vector.normalize(p1 - center)
-		local v2 = vector.normalize(p2 - center)
-		local angle = -math.acos(math.clamp(vector.dot(v1, v2), -1, 1))
-		if vector.dot(vector.cross(v1, v2), arcLookVector) < 0 then
-			angle = -angle
-		end
-
-		local theta = angle * segmentT
-		local tangent = -v1 * math.sin(theta) + vector.cross(v1, arcLookVector) * math.cos(theta)
-		if angle < 0 then
-			tangent = -tangent
-		end
-
-		return module.VectorToVector3(arcPoint), wheel.CFrame.RightVector, module.VectorToVector3(vector.normalize(tangent)), true
+		return module.VectorToVector3(arcPoint), wheel.CFrame.RightVector, true
 	end
 
 	local p1 = pointData[1] :: vector
 	local p2 = pointData[2] :: vector
 	local wheel = pointData[3] :: BasePart
-	local direction = p2 - p1
-
-	return p1:Lerp(p2, segmentT), wheel.CFrame.RightVector, module.VectorToVector3(vector.normalize(direction)), false
+	return p1:Lerp(p2, segmentT), wheel.CFrame.RightVector, false
 end
 
 function module.GetPathCFrame(position: Vector3, direction: Vector3, face: Vector3): CFrame
