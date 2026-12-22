@@ -55,9 +55,11 @@ Wheel keys support three formats:
   matches, and overrides apply to all matches.
 
 Each sample's `Offset` is added to the wheel's world position, so the ray
-origin does not rotate with the wheel. `Direction` is local to the wheel and
-is transformed through its current `CFrame`. It defaults to local
-`-Vector3.yAxis`. The global `GroundCheckDistance` controls ray length.
+origin does not rotate with the wheel. `Direction` is expressed in wheel-local
+space, but its orientation is resolved through the wheel's `HingeConstraint`
+reference attachment so wheel spin does not rotate the ray. The hinge's other
+attachment must be on the chassis. Direction defaults to local `-Vector3.yAxis`.
+The global `GroundCheckDistance` controls ray length.
 Each sample's optional `GroundOffset` controls tread clearance from that sample's hit position. If omitted, it defaults to zero.
 
 ```lua
