@@ -291,9 +291,9 @@ function module.GetTotalLength(points: {PrePoint}, TrackOffset: number?): ({ Poi
     return legnthtable, totallength
 end
 
-function module.LerpThroughPoints(t: number, lengthtable: { Point }, totallength: number, TrackOffset: number?): (Vector3, Vector3)
+function module.LerpThroughPoints(t: number, lengthtable: { Point }, totallength: number, TrackOffset: number?): (Vector3, Vector3, boolean)
 	if #lengthtable == 0 or totallength <= 0 then
-		return Vector3.zero, Vector3.zero
+		return Vector3.zero, Vector3.zero, false
 	end
 
 	local target = (t % 1) * totallength
@@ -315,7 +315,7 @@ function module.LerpThroughPoints(t: number, lengthtable: { Point }, totallength
 	local previousLength = if low > 1 then lengthtable[low - 1][4] :: number else 0
 	local segmentLength = segment[1] :: number
 	if segmentLength <= 1e-8 then
-		return Vector3.zero, Vector3.zero
+		return Vector3.zero, Vector3.zero, false
 	end
 
 	local segmentT = math.clamp((target - previousLength) / segmentLength, 0, 1)
@@ -337,14 +337,14 @@ function module.LerpThroughPoints(t: number, lengthtable: { Point }, totallength
 			segmentT
 		)
 
-		return module.VectorToVector3(arcPoint), wheel.CFrame.RightVector
+		return module.VectorToVector3(arcPoint), wheel.CFrame.RightVector, true
 	end
 
 	local p1 = pointData[1] :: vector
 	local p2 = pointData[2] :: vector
 	local wheel = pointData[3] :: BasePart
 
-	return p1:Lerp(p2, segmentT), wheel.CFrame.RightVector
+	return p1:Lerp(p2, segmentT), wheel.CFrame.RightVector, false
 end
 
 local function ResolveWheelKeys(wheels: { BasePart }, key: string, settingName: string): { number }?
@@ -623,8 +623,7 @@ function module.GetGroundCorrection(
 
 	for _, sample in groundSamples or {} do
 		if sample.HitPosition and sample.Origin and sample.Wheel then
-			local difference = sample.Origin - position
-			local distance = Vector2.new(difference.X, difference.Z).Magnitude
+			local distance = (sample.Origin - position).Magnitude
 			local influenceRadius = sample.Wheel.Size.Z * 0.5 + partSize.Z
 
 			if distance <= influenceRadius and distance < nearestDistance then
@@ -646,7 +645,7 @@ function module.GetGroundCorrection(
 	) / 2
 
 	local bottomY = position.Y - halfHeight
-	return math.clamp(groundY - bottomY, 0, partSize.Z)
+	return groundY - bottomY
 end
 
 function module.GetPathCFrame(position: Vector3, nextPosition: Vector3, face: Vector3): CFrame
@@ -675,59 +674,25 @@ function module.GetGroundCorrectedPath(
 	partSize: Vector3,
 	groundSamples
 ): { Vector3 }
-	-- Sample the corrected path more densely than the tread count. This keeps
-	-- narrow ground features from being lost between adjacent tread centers.
-	local sampleCount = math.max(numberOfParts * 4, numberOfParts + 1)
-	local correctedPoints = table.create(sampleCount)
-
-	for index = 1, sampleCount do
-		local t = (((index - 1) / sampleCount) + offset) % 1
-		local nextT = ((index / sampleCount) + offset) % 1
-		local position, face = module.LerpThroughPoints(t, lengthTable, totalLength, trackOffset)
-		local nextPosition = module.LerpThroughPoints(nextT, lengthTable, totalLength, trackOffset)
-		local targetCFrame = module.GetPathCFrame(position, nextPosition, face)
-		local correction = module.GetGroundCorrection(position, targetCFrame, partSize, groundSamples)
-
-		-- Keep the raw correction here. Smoothing neighboring samples rounds off
-		-- sharp wedge corners that the tread path needs to follow.
-		correctedPoints[index] = position + Vector3.new(0, correction, 0)
-	end
-
-	-- Resample the detailed closed path at equal arc-length intervals so tread
-	-- spacing stays uniform while sharp changes in direction remain represented.
-	local cumulativeLengths = table.create(sampleCount + 1)
-	cumulativeLengths[1] = 0
-	local correctedLength = 0
-
-	for index = 1, sampleCount do
-		local nextIndex = index % sampleCount + 1
-		correctedLength += (correctedPoints[nextIndex] - correctedPoints[index]).Magnitude
-		cumulativeLengths[index + 1] = correctedLength
-	end
-
-	if correctedLength <= 1e-4 then
-		return table.create(numberOfParts)
-	end
-
-	local resampledPoints = table.create(numberOfParts)
-	local segmentIndex = 1
+	local correctedPoints = table.create(numberOfParts)
 
 	for index = 1, numberOfParts do
-		local targetDistance = correctedLength * ((index - 1) / numberOfParts)
+		local t = (((index - 1) / numberOfParts) + offset) % 1
+		local nextT = ((index / numberOfParts) + offset) % 1
+		local position, face, isWheelArc = module.LerpThroughPoints(t, lengthTable, totalLength, trackOffset)
 
-		while segmentIndex < sampleCount and cumulativeLengths[segmentIndex + 1] < targetDistance do
-			segmentIndex += 1
+		if not isWheelArc then
+			local nextPosition = module.LerpThroughPoints(nextT, lengthTable, totalLength, trackOffset)
+			local targetCFrame = module.GetPathCFrame(position, nextPosition, face)
+			local correction = module.GetGroundCorrection(position, targetCFrame, partSize, groundSamples)
+			position += Vector3.new(0, correction, 0)
 		end
 
-		local startDistance = cumulativeLengths[segmentIndex]
-		local segmentLength = cumulativeLengths[segmentIndex + 1] - startDistance
-		local alpha = if segmentLength > 1e-4 then (targetDistance - startDistance) / segmentLength else 0
-		local nextIndex = segmentIndex % sampleCount + 1
-
-		resampledPoints[index] = correctedPoints[segmentIndex]:Lerp(correctedPoints[nextIndex], alpha)
+		-- Keep wheel arcs on their geometric path. Ground checks only adjust straight runs.
+		correctedPoints[index] = position
 	end
 
-	return resampledPoints
+	return correctedPoints
 end
 
 return module
