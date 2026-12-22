@@ -291,9 +291,14 @@ function module.GetTotalLength(points: {PrePoint}, TrackOffset: number?): ({ Poi
     return legnthtable, totallength
 end
 
-function module.LerpThroughPoints(t: number, lengthtable: { Point }, totallength: number, TrackOffset: number?): (Vector3, Vector3)
+function module.LerpThroughPoints(
+	t: number,
+	lengthtable: { Point },
+	totallength: number,
+	TrackOffset: number?
+): (Vector3, Vector3, Vector3, boolean)
 	if #lengthtable == 0 or totallength <= 0 then
-		return Vector3.zero, Vector3.zero
+		return Vector3.zero, Vector3.zero, Vector3.zero, false
 	end
 
 	local target = (t % 1) * totallength
@@ -315,7 +320,7 @@ function module.LerpThroughPoints(t: number, lengthtable: { Point }, totallength
 	local previousLength = if low > 1 then lengthtable[low - 1][4] :: number else 0
 	local segmentLength = segment[1] :: number
 	if segmentLength <= 1e-8 then
-		return Vector3.zero, Vector3.zero
+		return Vector3.zero, Vector3.zero, Vector3.zero, false
 	end
 
 	local segmentT = math.clamp((target - previousLength) / segmentLength, 0, 1)
@@ -326,10 +331,12 @@ function module.LerpThroughPoints(t: number, lengthtable: { Point }, totallength
 		local p1 = pointData[2] :: vector
 		local p2 = pointData[3] :: vector
 		local wheel = pointData[1] :: BasePart
+		local center = module.Vector3ToVector(wheel.Position)
 		local radius = wheel.Size.Z / 2 + (TrackOffset or 0)
+		local arcLookVector = module.Vector3ToVector(wheel.CFrame.RightVector) * -1
 
 		local arcPoint = module.CreateCircularArc(
-			module.Vector3ToVector(wheel.Position),
+			center,
 			p1,
 			p2,
 			radius,
@@ -337,14 +344,44 @@ function module.LerpThroughPoints(t: number, lengthtable: { Point }, totallength
 			segmentT
 		)
 
-		return module.VectorToVector3(arcPoint), wheel.CFrame.RightVector
+		local v1 = vector.normalize(p1 - center)
+		local v2 = vector.normalize(p2 - center)
+		local angle = -math.acos(math.clamp(vector.dot(v1, v2), -1, 1))
+		if vector.dot(vector.cross(v1, v2), arcLookVector) < 0 then
+			angle = -angle
+		end
+
+		local theta = angle * segmentT
+		local tangent = -v1 * math.sin(theta) + vector.cross(v1, arcLookVector) * math.cos(theta)
+		if angle < 0 then
+			tangent = -tangent
+		end
+
+		return module.VectorToVector3(arcPoint), wheel.CFrame.RightVector, module.VectorToVector3(vector.normalize(tangent)), true
 	end
 
 	local p1 = pointData[1] :: vector
 	local p2 = pointData[2] :: vector
 	local wheel = pointData[3] :: BasePart
+	local direction = p2 - p1
 
-	return p1:Lerp(p2, segmentT), wheel.CFrame.RightVector
+	return p1:Lerp(p2, segmentT), wheel.CFrame.RightVector, module.VectorToVector3(vector.normalize(direction)), false
+end
+
+function module.GetPathCFrame(position: Vector3, direction: Vector3, face: Vector3): CFrame
+	if direction.Magnitude <= 1e-6 then
+		return CFrame.new(position)
+	end
+
+	local forward = direction.Unit
+	local up = face - forward * face:Dot(forward)
+
+	if up.Magnitude <= 1e-6 then
+		local fallback = if math.abs(forward.Y) < 0.99 then Vector3.yAxis else Vector3.xAxis
+		up = fallback - forward * fallback:Dot(forward)
+	end
+
+	return CFrame.lookAt(position, position + forward, up.Unit)
 end
 
 local function ResolveWheelKeys(wheels: { BasePart }, key: string, settingName: string): { number }?
@@ -624,7 +661,8 @@ function module.GetGroundCorrection(
 
 	for _, sample in groundSamples or {} do
 		if sample.HitPosition then
-			local difference = sample.HitPosition - position
+			local sampleOrigin = sample.Origin or sample.HitPosition
+			local difference = sampleOrigin - position
 			local distance = difference.X * difference.X + difference.Z * difference.Z
 			if distance < nearestDistance then
 				nearestDistance = distance
