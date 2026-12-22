@@ -682,75 +682,40 @@ function module.GetGroundCorrectedPath(
 	offset: number,
 	numberOfParts: number,
 	partSize: Vector3,
-	groundSamples,
-	maxCorrectionDelta: number
+	groundSamples
 ): { Vector3 }
-	local positions = table.create(numberOfParts)
-	local corrections = table.create(numberOfParts)
-	local smoothedCorrections = table.create(numberOfParts)
+	-- Sample the corrected path more densely than the tread count. This keeps
+	-- narrow ground features from being lost between adjacent tread centers.
+	local sampleCount = math.max(numberOfParts * 4, numberOfParts + 1)
+	local correctedPoints = table.create(sampleCount)
 
-	for index = 1, numberOfParts do
-		local t = (((index - 1) / numberOfParts) + offset) % 1
-		local nextT = ((index / numberOfParts) + offset) % 1
+	for index = 1, sampleCount do
+		local t = (((index - 1) / sampleCount) + offset) % 1
+		local nextT = ((index / sampleCount) + offset) % 1
 		local position, face = module.LerpThroughPoints(t, lengthTable, totalLength, trackOffset)
 		local nextPosition = module.LerpThroughPoints(nextT, lengthTable, totalLength, trackOffset)
 		local targetCFrame = CFrame.lookAt(position, nextPosition, face)
+		local correction = module.GetGroundCorrection(position, targetCFrame, partSize, groundSamples)
 
-		positions[index] = position
-		corrections[index] = module.GetGroundCorrection(position, targetCFrame, partSize, groundSamples)
+		-- Keep the raw correction here. Smoothing neighboring samples rounds off
+		-- sharp wedge corners that the tread path needs to follow.
+		correctedPoints[index] = position + Vector3.new(0, correction, 0)
 	end
 
-	-- Filter isolated ray hits before applying them to the closed tread path.
-	for index = 1, numberOfParts do
-		local previousIndex = if index == 1 then numberOfParts else index - 1
-		local nextIndex = index % numberOfParts + 1
-		smoothedCorrections[index] = (
-			corrections[previousIndex]
-			+ corrections[index] * 2
-			+ corrections[nextIndex]
-		) * 0.25
-	end
-
-	-- Limit vertical change between connected tread centers.
-	for _ = 1, 2 do
-		for index = 1, numberOfParts do
-			local nextIndex = index % numberOfParts + 1
-			smoothedCorrections[nextIndex] = math.clamp(
-				smoothedCorrections[nextIndex],
-				smoothedCorrections[index] - maxCorrectionDelta,
-				smoothedCorrections[index] + maxCorrectionDelta
-			)
-		end
-
-		for index = numberOfParts, 1, -1 do
-			local previousIndex = if index == 1 then numberOfParts else index - 1
-			smoothedCorrections[previousIndex] = math.clamp(
-				smoothedCorrections[previousIndex],
-				smoothedCorrections[index] - maxCorrectionDelta,
-				smoothedCorrections[index] + maxCorrectionDelta
-			)
-		end
-	end
-
-	local correctedPoints = table.create(numberOfParts)
-	for index, position in positions do
-		correctedPoints[index] = position + Vector3.new(0, smoothedCorrections[index], 0)
-	end
-
-	-- Rebuild the closed path at equal arc-length intervals so each tread
-	-- uses the same shared endpoints and cannot bunch up at a corrected corner.
-	local cumulativeLengths = table.create(numberOfParts + 1)
+	-- Resample the detailed closed path at equal arc-length intervals so tread
+	-- spacing stays uniform while sharp changes in direction remain represented.
+	local cumulativeLengths = table.create(sampleCount + 1)
 	cumulativeLengths[1] = 0
 	local correctedLength = 0
 
-	for index = 1, numberOfParts do
-		local nextIndex = index % numberOfParts + 1
+	for index = 1, sampleCount do
+		local nextIndex = index % sampleCount + 1
 		correctedLength += (correctedPoints[nextIndex] - correctedPoints[index]).Magnitude
 		cumulativeLengths[index + 1] = correctedLength
 	end
 
 	if correctedLength <= 1e-4 then
-		return correctedPoints
+		return table.create(numberOfParts)
 	end
 
 	local resampledPoints = table.create(numberOfParts)
@@ -759,14 +724,14 @@ function module.GetGroundCorrectedPath(
 	for index = 1, numberOfParts do
 		local targetDistance = correctedLength * ((index - 1) / numberOfParts)
 
-		while segmentIndex < numberOfParts and cumulativeLengths[segmentIndex + 1] < targetDistance do
+		while segmentIndex < sampleCount and cumulativeLengths[segmentIndex + 1] < targetDistance do
 			segmentIndex += 1
 		end
 
 		local startDistance = cumulativeLengths[segmentIndex]
 		local segmentLength = cumulativeLengths[segmentIndex + 1] - startDistance
 		local alpha = if segmentLength > 1e-4 then (targetDistance - startDistance) / segmentLength else 0
-		local nextIndex = segmentIndex % numberOfParts + 1
+		local nextIndex = segmentIndex % sampleCount + 1
 
 		resampledPoints[index] = correctedPoints[segmentIndex]:Lerp(correctedPoints[nextIndex], alpha)
 	end
