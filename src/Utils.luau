@@ -618,24 +618,45 @@ function module.GetGroundCorrection(
 	partSize: Vector3,
 	groundSamples
 ): number
-	local nearestGroundY = nil
-	local nearestGroundOffset = 0
-	local nearestDistance = math.huge
-
+	local nearestSamples = {}
 	for _, sample in groundSamples or {} do
 		if sample.HitPosition then
-			local difference = sample.HitPosition - position
-			local distance = difference.X * difference.X + difference.Z * difference.Z
-			if distance < nearestDistance then
-				nearestDistance = distance
-				nearestGroundY = sample.HitPosition.Y
-				nearestGroundOffset = sample.GroundOffset or 0
+			local distance = (sample.HitPosition - position).Magnitude
+			if #nearestSamples < 2 then
+				table.insert(nearestSamples, {
+					Distance = distance,
+					GroundY = sample.HitPosition.Y + (sample.GroundOffset or 0),
+				})
+			else
+				local farthestIndex = if nearestSamples[1].Distance > nearestSamples[2].Distance then 1 else 2
+				if distance < nearestSamples[farthestIndex].Distance then
+					nearestSamples[farthestIndex] = {
+						Distance = distance,
+						GroundY = sample.HitPosition.Y + (sample.GroundOffset or 0),
+					}
+				end
 			end
 		end
 	end
 
-	if nearestGroundY == nil then
+	if #nearestSamples == 0 then
 		return 0
+	end
+
+	local groundY
+	if #nearestSamples == 1 or nearestSamples[1].Distance < 1e-4 then
+		groundY = nearestSamples[1].GroundY
+	else
+		local totalWeight = 0
+		local weightedGroundY = 0
+
+		for _, sample in nearestSamples do
+			local weight = 1 / math.max(sample.Distance, 0.01)
+			totalWeight += weight
+			weightedGroundY += sample.GroundY * weight
+		end
+
+		groundY = weightedGroundY / totalWeight
 	end
 
 	local halfHeight = (
@@ -645,7 +666,7 @@ function module.GetGroundCorrection(
 	) / 2
 
 	local bottomY = position.Y - halfHeight
-	return math.max(0, nearestGroundY + nearestGroundOffset - bottomY)
+	return math.max(0, groundY - bottomY)
 end
 
 return module
