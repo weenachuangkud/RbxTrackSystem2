@@ -426,7 +426,6 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 
 	local trackOffset = trackData.TrackSettings.TrackOffset or 0
 	local points = Utils.ReturnPoints(variables.Wheels, variables.WheelTypes, trackOffset)
-	
 	local lengthTable, totalLength = GetTotalLength(points, trackOffset)
 
 	if totalLength <= EPSILON then
@@ -449,7 +448,6 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 
 		local midpoint = (pos1 + pos2) / 2
 		local targetCFrame = CFrame.lookAt(midpoint, pos2, face)
-
 
 		AppendMove(tread.Root, targetCFrame)
 
