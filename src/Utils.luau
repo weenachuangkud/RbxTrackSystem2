@@ -618,52 +618,27 @@ function module.GetGroundCorrection(
 	partSize: Vector3,
 	groundSamples
 ): number
-	local nearestSamples = {}
+	local nearestSample = nil
+	local nearestDistance = math.huge
+
 	for _, sample in groundSamples or {} do
 		if sample.HitPosition and sample.Origin and sample.Wheel then
 			local difference = sample.Origin - position
 			local distance = Vector2.new(difference.X, difference.Z).Magnitude
 			local influenceRadius = sample.Wheel.Size.Z * 0.5 + partSize.Z
 
-			if distance <= influenceRadius then
-				if #nearestSamples < 2 then
-					table.insert(nearestSamples, {
-						Distance = distance,
-						GroundY = sample.HitPosition.Y + (sample.GroundOffset or 0),
-					})
-				else
-					local farthestIndex = if nearestSamples[1].Distance > nearestSamples[2].Distance then 1 else 2
-					if distance < nearestSamples[farthestIndex].Distance then
-						nearestSamples[farthestIndex] = {
-							Distance = distance,
-							GroundY = sample.HitPosition.Y + (sample.GroundOffset or 0),
-						}
-					end
-				end
+			if distance <= influenceRadius and distance < nearestDistance then
+				nearestSample = sample
+				nearestDistance = distance
 			end
 		end
 	end
 
-	if #nearestSamples == 0 then
+	if not nearestSample then
 		return 0
 	end
 
-	local groundY
-	if #nearestSamples == 1 or nearestSamples[1].Distance < 1e-4 then
-		groundY = nearestSamples[1].GroundY
-	else
-		local totalWeight = 0
-		local weightedGroundY = 0
-
-		for _, sample in nearestSamples do
-			local weight = 1 / math.max(sample.Distance, 0.05)
-			totalWeight += weight
-			weightedGroundY += sample.GroundY * weight
-		end
-
-		groundY = weightedGroundY / totalWeight
-	end
-
+	local groundY = nearestSample.HitPosition.Y + (nearestSample.GroundOffset or 0)
 	local halfHeight = (
 		math.abs(targetCFrame.RightVector.Y) * partSize.X
 		+ math.abs(targetCFrame.UpVector.Y) * partSize.Y
@@ -674,6 +649,22 @@ function module.GetGroundCorrection(
 	return math.clamp(groundY - bottomY, 0, partSize.Z)
 end
 
+function module.GetPathCFrame(position: Vector3, nextPosition: Vector3, face: Vector3): CFrame
+	local direction = nextPosition - position
+	if direction.Magnitude <= 1e-6 then
+		return CFrame.new(position)
+	end
+
+	direction = direction.Unit
+	local up = face - direction * face:Dot(direction)
+
+	if up.Magnitude <= 1e-6 then
+		local fallback = if math.abs(direction.Y) < 0.99 then Vector3.yAxis else Vector3.xAxis
+		up = fallback - direction * fallback:Dot(direction)
+	end
+
+	return CFrame.lookAt(position, position + direction, up.Unit)
+end
 
 function module.GetGroundCorrectedPath(
 	lengthTable,
@@ -694,7 +685,7 @@ function module.GetGroundCorrectedPath(
 		local nextT = ((index / sampleCount) + offset) % 1
 		local position, face = module.LerpThroughPoints(t, lengthTable, totalLength, trackOffset)
 		local nextPosition = module.LerpThroughPoints(nextT, lengthTable, totalLength, trackOffset)
-		local targetCFrame = CFrame.lookAt(position, nextPosition, face)
+		local targetCFrame = module.GetPathCFrame(position, nextPosition, face)
 		local correction = module.GetGroundCorrection(position, targetCFrame, partSize, groundSamples)
 
 		-- Keep the raw correction here. Smoothing neighboring samples rounds off
