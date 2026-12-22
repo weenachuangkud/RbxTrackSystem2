@@ -45,7 +45,7 @@ TrackRenderer.UpdateData({
 
 When `GroundCheck` is enabled, every wheel is checked by default. Use
 `GroundCheckBlacklist` to exclude wheels and `GroundCheckOverrides` to define
-one or more local-space ray samples for a specific wheel.
+one or more ray samples for a specific wheel.
 
 Wheel keys support three formats:
 
@@ -54,8 +54,9 @@ Wheel keys support three formats:
 - `"Idler"`: find every wheel with that name suffix. Blacklists exclude all
   matches, and overrides apply to all matches.
 
-Each sample's `Offset` and `Direction` are local to the wheel and are
-transformed through its current `CFrame`. Direction defaults to local
+Each sample's `Offset` is added to the wheel's world position, so the ray
+origin does not rotate with the wheel. `Direction` is local to the wheel and
+is transformed through its current `CFrame`. It defaults to local
 `-Vector3.yAxis`. The global `GroundCheckDistance` controls ray length.
 Each sample's optional `GroundOffset` controls tread clearance from that sample's hit position. If omitted, it defaults to zero.
 
