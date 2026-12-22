@@ -503,7 +503,7 @@ local function UpdateTracks(deltaTime: number)
 			CameraPosition,
 			LowQuality,
 			VisibilityChanges,
-			ResizeChanges,
+			ResizeChanges
 		)
 
 		if not success then
