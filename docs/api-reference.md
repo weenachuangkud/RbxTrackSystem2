@@ -39,7 +39,7 @@ Returns a new settings table.
 ```lua
 local settings = TrackRenderer.NewSettings()
 settings.TrackModel = ReplicatedStorage.Tracks.SimpleTrack
-settings.TrackLength = 0.65
+settings.TrackLength = 1.21
 settings.TrackOffset = 0.1
 settings.GroundCheck = true
 settings.GroundCheckDistance = 5
@@ -56,9 +56,9 @@ settings.GroundCheckDebug = true
 | Property | Type | Default | Description |
 |---|---|---:|---|
 | `TrackModel` | `(Model \| BasePart)?` | `nil` | Detailed tread template. Required before creating a track. |
-| `TrackLength` | `number` | `100` | Target length of each detailed tread segment, in studs. |
+| `TrackLength` | `number` | `100` | Target distance between adjacent tread centers, in studs. Set it close to the tread model's `Main.Size.Z` (for example, `1.21`). The final spacing can be slightly smaller so the loop closes without gaps. |
 | `TrackOffset` | `number?` | `0` | Moves the track path away from or toward the wheel centers, in studs. Positive values move outward; negative values move inward. |
-| `GroundCheck` | `boolean?` | `false` | Checks every wheel by default and applies local ground corrections to nearby tread segments. |
+| `GroundCheck` | `boolean?` | `false` | Checks every wheel by default and applies ground correction to nearby straight path sections. Wheel arcs remain defined by wheel geometry. |
 | `GroundCheckDistance` | `number?` | `5` | Ray length for each configured wheel sample, in studs. |
 | `GroundCheckDebug` | `boolean?` | `false` | Draws the ground-check ray. Orange marks the origin, green indicates a hit, and red indicates a miss. |
 | `LowDetailPartWidth` | `number` | `1` | Width of generated low-detail parts. |
@@ -72,7 +72,7 @@ A template can be a `BasePart` or a `Model`. A model must contain a `BasePart` n
 | Property | Type | Default | Description |
 |---|---|---:|---|
 | `GroundCheckBlacklist` | `{string}?` | `{}` | Wheel keys to exclude. Every wheel not listed is checked. |
-| `GroundCheckOverrides` | `{[string]: {GroundCheckSample}}?` | `{}` | Replaces the default sample list for the selected wheel. Each sample can set a local-space `Offset` and `Direction`, plus an optional `GroundOffset` for tread clearance from that sample's hit position. Positive values move the tread away from the ground; negative values move it toward the ground. Omitted `GroundOffset` defaults to zero. |
+| `GroundCheckOverrides` | `{[string]: {GroundCheckSample}}?` | `{}` | Replaces the default sample list for the selected wheel. Each sample can set a world-space `Offset` and `Direction`, plus an optional `GroundOffset` for tread clearance from that sample's hit position. Positive values move the tread away from the ground; negative values move it toward the ground. Omitted `GroundOffset` defaults to zero. |
 
 Wheel keys accept:
 
@@ -80,7 +80,7 @@ Wheel keys accept:
 - `"1_Idler"` — wheel index 1, with its `Idler` name suffix verified.
 - `"Idler"` — resolve every wheel with that name suffix. In `GroundCheckBlacklist`, all matches are excluded. In `GroundCheckOverrides`, the same sample configuration is applied to all matches.
 
-A name-suffix key can match multiple wheels; the same override sample list is applied to every match. Do not configure the same wheel through multiple override keys. Both `Offset` and `Direction` are local to the wheel and transformed through its `CFrame`. `Direction` defaults to `-Vector3.yAxis`. Multiple samples can be used on one wheel, including rays in opposite directions.
+A name-suffix key can match multiple wheels; the same override sample list is applied to every match. Do not configure the same wheel through multiple override keys. Both `Offset` and `Direction` are world-space values and do not rotate with the wheel. `Direction` defaults to `-Vector3.yAxis`. Multiple samples can be used on one wheel, including rays in opposite directions.
 
 ```lua
 settings.GroundCheckBlacklist = { "1", "2_Idler" }
@@ -92,7 +92,7 @@ settings.GroundCheckOverrides = {
 }
 ```
 
-Ground correction selects the nearest successful sample in the horizontal plane for each tread segment instead of sharing one ground height across the whole track. Debug mode draws every configured sample ray.
+Ground correction selects the nearest successful sample by ray-origin distance in the horizontal plane. It affects straight path sections only; wheel arcs remain positioned from wheel geometry. Debug mode draws every configured sample ray.
 
 ## Creating a track
 
