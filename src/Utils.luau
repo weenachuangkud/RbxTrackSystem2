@@ -696,7 +696,7 @@ function module.GetGroundCorrectedPath(
 		local targetCFrame = CFrame.lookAt(position, nextPosition, face)
 
 		positions[index] = position
-		corrections[index] = Utils.GetGroundCorrection(position, targetCFrame, partSize, groundSamples)
+		corrections[index] = module.GetGroundCorrection(position, targetCFrame, partSize, groundSamples)
 	end
 
 	for _ = 1, 2 do
