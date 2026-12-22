@@ -512,9 +512,9 @@ function module.GetGroundCheck(
 
 		for sampleIndex, sample in samples do
 			local offset = sample.Offset or Vector3.zero
-			local localDirection = sample.Direction or -Vector3.yAxis
+			local worldDirection = sample.Direction or -Vector3.yAxis
 			local origin = wheel.Position + offset
-			local direction = localDirection.Unit * distance
+			local direction = worldDirection.Unit * distance
 			local result = workspace:Raycast(origin, direction, raycastParams)
 
 			table.insert(results, {
