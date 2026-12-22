@@ -424,57 +424,6 @@ local function InitializeTrackData(trackData: TypeDef.TrackData, wheelParts: { I
 	BuildLODParts(trackData, points, groundSamples)
 end
 
-local function GetGroundCorrectedPath(
-	lengthTable,
-	totalLength: number,
-	trackOffset: number,
-	offset: number,
-	numberOfParts: number,
-	partSize: Vector3,
-	groundSamples,
-	maxCorrectionDelta: number
-): { Vector3 }
-	local positions = table.create(numberOfParts)
-	local corrections = table.create(numberOfParts)
-
-	for index = 1, numberOfParts do
-		local t1 = (((index - 1) / numberOfParts) + offset) % 1
-		local t2 = ((index / numberOfParts) + offset) % 1
-		local position, face = LerpThroughPoints(t1, lengthTable, totalLength, trackOffset)
-		local nextPosition = LerpThroughPoints(t2, lengthTable, totalLength, trackOffset)
-		local targetCFrame = CFrame.lookAt(position, nextPosition, face)
-
-		positions[index] = position
-		corrections[index] = Utils.GetGroundCorrection(position, targetCFrame, partSize, groundSamples)
-	end
-
-	for _ = 1, 2 do
-		for index = 1, numberOfParts do
-			local nextIndex = index % numberOfParts + 1
-			corrections[nextIndex] = math.clamp(
-				corrections[nextIndex],
-				corrections[index] - maxCorrectionDelta,
-				corrections[index] + maxCorrectionDelta
-			)
-		end
-
-		for index = numberOfParts, 1, -1 do
-			local previousIndex = if index == 1 then numberOfParts else index - 1
-			corrections[previousIndex] = math.clamp(
-				corrections[previousIndex],
-				corrections[index] - maxCorrectionDelta,
-				corrections[index] + maxCorrectionDelta
-			)
-		end
-	end
-
-	for index, position in positions do
-		positions[index] = position + Vector3.new(0, corrections[index], 0)
-	end
-
-	return positions
-end
-
 local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, cameraPosition: Vector3?, lowQuality: boolean)
 	local variables = trackData.Variables
 	local mainPart = variables.MainPart
