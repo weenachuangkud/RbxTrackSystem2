@@ -500,7 +500,7 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 			variables.Offset,
 			numberOfParts,
 			variables.Treads[1].Root.Size,
-			groundSamples,
+			groundSamples
 		)
 	end
 
