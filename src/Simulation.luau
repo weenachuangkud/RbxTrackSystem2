@@ -216,7 +216,8 @@ local function CreateLODPart(
 	targetCFrame: CFrame,
 	length: number,
 	groundSamples,
-	partIndex: number
+	partIndex: number,
+	applyGroundCheck: boolean
 )
 	if length <= EPSILON then
 		return
@@ -240,13 +241,17 @@ local function CreateLODPart(
 		length
 	)
 
-	local correction = Utils.GetGroundCorrection(
-		targetCFrame.Position,
-		targetCFrame,
-		lodPart.Size,
-		groundSamples
-	)
-	lodPart.CFrame = targetCFrame + Vector3.new(0, correction, 0)
+	if applyGroundCheck then
+		local correction = Utils.GetGroundCorrection(
+			targetCFrame.Position,
+			targetCFrame,
+			lodPart.Size,
+			groundSamples
+		)
+		lodPart.CFrame = targetCFrame + Vector3.new(0, correction, 0)
+	else
+		lodPart.CFrame = targetCFrame
+	end
 end
 
 local function BuildLODParts(
@@ -255,13 +260,13 @@ local function BuildLODParts(
 	groundSamples
 )
 	local partIndex = 0
-	local function AddLODPart(targetCFrame: CFrame, length: number)
+	local function AddLODPart(targetCFrame: CFrame, length: number, applyGroundCheck: boolean)
 		if length <= EPSILON then
 			return
 		end
 
 		partIndex += 1
-		CreateLODPart(trackData, targetCFrame, length, groundSamples, partIndex)
+		CreateLODPart(trackData, targetCFrame, length, groundSamples, partIndex, applyGroundCheck)
 	end
 
 	for index = 1, #points - 1 do
@@ -296,7 +301,7 @@ local function BuildLODParts(
 					wheel.CFrame.RightVector
 				)
 
-				AddLODPart(targetCFrame, vector.magnitude(pos2 - pos1))
+				AddLODPart(targetCFrame, vector.magnitude(pos2 - pos1), false)
 			end
 
 			local lineEnd: vector = nextPoint[1]
@@ -310,7 +315,7 @@ local function BuildLODParts(
 					wheel.CFrame.RightVector
 				)
 
-				AddLODPart(targetCFrame, lineLength)
+				AddLODPart(targetCFrame, lineLength, true)
 			end
 		else
 			local p1: vector = currentPoint[1]
@@ -326,7 +331,7 @@ local function BuildLODParts(
 					wheel.CFrame.RightVector
 				)
 
-				AddLODPart(targetCFrame, lineLength)
+				AddLODPart(targetCFrame, lineLength, true)
 			end
 		end
 	end
@@ -495,13 +500,13 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 		local t1 = (((segment - 1) / numberOfParts) + variables.Offset) % 1
 		local t2 = ((segment / numberOfParts) + variables.Offset) % 1
 
-		local pos1, face = LerpThroughPoints(t1, lengthTable, totalLength, trackOffset)
-		local pos2 = LerpThroughPoints(t2, lengthTable, totalLength, trackOffset)
+		local _, _, _, startIsCurve = LerpThroughPoints(t1, lengthTable, totalLength, trackOffset)
+		local pos2, face2, direction2, endIsCurve = LerpThroughPoints(t2, lengthTable, totalLength, trackOffset)
+		local midpointT = (t1 + 0.5 / numberOfParts) % 1
+		local midpoint, face, direction, midpointIsCurve = LerpThroughPoints(midpointT, lengthTable, totalLength, trackOffset)
+		local targetCFrame = Utils.GetPathCFrame(midpoint, direction, face)
 
-		local midpoint = (pos1 + pos2) / 2
-		local targetCFrame = CFrame.lookAt(midpoint, pos2, face)
-
-		if groundCheckParams then
+		if groundCheckParams and not startIsCurve and not midpointIsCurve and not endIsCurve then
 			local correction = Utils.GetGroundCorrection(
 				midpoint,
 				targetCFrame,
@@ -514,16 +519,11 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 		AppendMove(tread.Root, targetCFrame)
 
 		if tread.MiddleRoot then
-			local t3 = ((segment + 1) / numberOfParts + variables.Offset) % 1
-			local pos3, face3 = LerpThroughPoints(t3, lengthTable, totalLength, trackOffset)
+			local middleCFrame = Utils.GetPathCFrame(pos2, direction2, face2)
 
-			local midpoint2 = (pos2 + pos3) / 2
-			local middlePoint = (midpoint + midpoint2) / 2
-			local middleCFrame = CFrame.lookAt(middlePoint, pos3, face3)
-
-			if groundCheckParams then
+			if groundCheckParams and not endIsCurve then
 				local correction = Utils.GetGroundCorrection(
-					middlePoint,
+					pos2,
 					middleCFrame,
 					tread.MiddleRoot.Size,
 					groundSamples
