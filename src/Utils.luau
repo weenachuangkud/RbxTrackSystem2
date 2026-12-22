@@ -484,7 +484,7 @@ function module.GetGroundCheck(
 		for sampleIndex, sample in samples do
 			local offset = sample.Offset or Vector3.zero
 			local localDirection = sample.Direction or -Vector3.yAxis
-			local origin = wheel.CFrame:PointToWorldSpace(offset)
+			local origin = wheel.Position + offset
 			local direction = wheel.CFrame:VectorToWorldSpace(localDirection.Unit) * distance
 			local result = workspace:Raycast(origin, direction, raycastParams)
 
