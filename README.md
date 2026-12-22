@@ -55,12 +55,11 @@ Wheel keys support three formats:
   matches, and overrides apply to all matches.
 
 Each sample's `Offset` is added to the wheel's world position, so the ray
-origin does not rotate with the wheel. `Direction` is expressed in wheel-local
-space, but its orientation is resolved through the wheel's `HingeConstraint`
-reference attachment so wheel spin does not rotate the ray. The hinge's other
-attachment must be on the chassis. Direction defaults to local `-Vector3.yAxis`.
-The global `GroundCheckDistance` controls ray length.
-Each sample's optional `GroundOffset` controls tread clearance from that sample's hit position. If omitted, it defaults to zero.
+origin does not rotate with the wheel. `Direction` is a world-space direction
+and defaults to `-Vector3.yAxis`. The global `GroundCheckDistance` controls ray
+length. Each sample's optional `GroundOffset` is added to its hit position's
+world Y coordinate before tread clearance is calculated. Positive values raise
+the target tread position; negative values lower it.
 
 ```lua
 settings.GroundCheck = true
@@ -80,9 +79,10 @@ settings.GroundCheckOverrides = {
 }
 ```
 
-Each tread section uses the nearest successful ground sample in the horizontal
-plane for its correction. This avoids using one global ground height for the
-entire track. Debug mode displays each configured ray sample.
+Ground correction is limited to straight track runs. Wheel arcs remain defined
+by the wheel positions and radii, while the upper run is kept away from ground
+samples by checking distance in 3D. This keeps suspension movement and wheel
+wrap geometry intact. Debug mode displays each configured ray sample.
 
 ## Parallel simulation
 
