@@ -3,27 +3,10 @@ export type InitSettings = {
 	WorkerCount: number?,
 }
 
-export type GroundCheckSample = {
-	Offset: Vector3?,
-	Direction: Vector3?,
-	GroundOffset: number?,
-}
-
-export type GroundCheckWheel = {
-	Index: number,
-	Wheel: BasePart,
-	Samples: { GroundCheckSample }?,
-}
-
 export type TrackSettings = {
 	TrackModel: (Model | BasePart)?,
 	TrackLength: number,
 	TrackOffset: number?,
-	GroundCheck: boolean?,
-	GroundCheckDistance: number?,
-	GroundCheckBlacklist: { string }?,
-	GroundCheckOverrides: { [string]: { GroundCheckSample } }?,
-	GroundCheckDebug: boolean?,
 	LowDetailPartWidth: number,
 	LowDetailPartHeight: number,
 	MiddleTrack: (Model | BasePart)?,
@@ -50,8 +33,6 @@ export type TrackVariables = {
 	Treads: { TrackTreadData },
 	LODParts: { BasePart },
 	MainPart: BasePart?,
-	GroundCheckParams: RaycastParams?,
-	GroundCheckWheels: { GroundCheckWheel },
 	LodActivated: boolean,
 }
 
@@ -77,9 +58,6 @@ export type TrackUpdateData = {
 	LODDistance: number?,
 	IsActive: boolean?,
 	ForceLOD: boolean?,
-	GroundCheckDistance: number?,
-	GroundCheckBlacklist: { string }?,
-	GroundCheckOverrides: { [string]: { GroundCheckSample } }?,
 }
 
 return {}

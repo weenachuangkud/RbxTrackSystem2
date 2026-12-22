@@ -41,16 +41,6 @@ local settings = TrackRenderer.NewSettings()
 settings.TrackModel = ReplicatedStorage.Tracks.SimpleTrack
 settings.TrackLength = 0.65
 settings.TrackOffset = 0.1
-settings.GroundCheck = true
-settings.GroundCheckDistance = 5
-settings.GroundCheckBlacklist = { "1_Idler" }
-settings.GroundCheckOverrides = {
-    ["2_RoadWheel"] = {
-        { Offset = Vector3.zero, Direction = -Vector3.yAxis },
-        { Offset = Vector3.new(0, -0.5, 0), Direction = Vector3.yAxis },
-    },
-}
-settings.GroundCheckDebug = true
 ```
 
 | Property | Type | Default | Description |
@@ -58,41 +48,11 @@ settings.GroundCheckDebug = true
 | `TrackModel` | `(Model \| BasePart)?` | `nil` | Detailed tread template. Required before creating a track. |
 | `TrackLength` | `number` | `100` | Target length of each detailed tread segment, in studs. |
 | `TrackOffset` | `number?` | `0` | Moves the track path away from or toward the wheel centers, in studs. Positive values move outward; negative values move inward. |
-| `GroundCheck` | `boolean?` | `false` | Checks every wheel by default and applies local ground corrections to nearby tread segments. |
-| `GroundCheckDistance` | `number?` | `5` | Ray length for each configured wheel sample, in studs. |
-| `GroundCheckDebug` | `boolean?` | `false` | Draws the ground-check ray. Orange marks the origin, green indicates a hit, and red indicates a miss. |
 | `LowDetailPartWidth` | `number` | `1` | Width of generated low-detail parts. |
 | `LowDetailPartHeight` | `number` | `1` | Height of generated low-detail parts. |
 | `MiddleTrack` | `(Model \| BasePart)?` | `nil` | Optional additional tread template. |
 
 A template can be a `BasePart` or a `Model`. A model must contain a `BasePart` named `Main`; connect its other parts to that root. The same requirement applies to `MiddleTrack`.
-
-### Per-wheel ground-check configuration
-
-| Property | Type | Default | Description |
-|---|---|---:|---|
-| `GroundCheckBlacklist` | `{string}?` | `{}` | Wheel keys to exclude. Every wheel not listed is checked. |
-| `GroundCheckOverrides` | `{[string]: {GroundCheckSample}}?` | `{}` | Replaces the default sample list for the selected wheel. Each sample can set a local-space `Offset` and `Direction`, plus an optional `GroundOffset` for tread clearance from that sample's hit position. Positive values move the tread away from the ground; negative values move it toward the ground. Omitted `GroundOffset` defaults to zero. |
-
-Wheel keys accept:
-
-- `"1"` — wheel index 1.
-- `"1_Idler"` — wheel index 1, with its `Idler` name suffix verified.
-- `"Idler"` — resolve every wheel with that name suffix. In `GroundCheckBlacklist`, all matches are excluded. In `GroundCheckOverrides`, the same sample configuration is applied to all matches.
-
-A name-suffix key can match multiple wheels; the same override sample list is applied to every match. Do not configure the same wheel through multiple override keys. Both `Offset` and `Direction` are local to the wheel and transformed through its `CFrame`. `Direction` defaults to `-Vector3.yAxis`. Multiple samples can be used on one wheel, including rays in opposite directions.
-
-```lua
-settings.GroundCheckBlacklist = { "1", "2_Idler" }
-settings.GroundCheckOverrides = {
-    ["3_RoadWheel"] = {
-        { Offset = Vector3.zero, Direction = -Vector3.yAxis },
-        { Offset = Vector3.new(0, -0.5, 0), Direction = Vector3.yAxis },
-    },
-}
-```
-
-Ground correction selects the nearest successful sample in the horizontal plane for each tread segment instead of sharing one ground height across the whole track. Debug mode draws every configured sample ray.
 
 ## Creating a track
 
@@ -144,13 +104,6 @@ TrackRenderer.UpdateData({
     LODDistance = 150,
     IsActive = true,
     ForceLOD = false,
-    GroundCheckDistance = 5,
-    GroundCheckBlacklist = { "1_Idler" },
-    GroundCheckOverrides = {
-        ["2_RoadWheel"] = {
-            { Offset = Vector3.zero, Direction = -Vector3.yAxis, GroundOffset = 0.1 },
-        },
-    },
 })
 ```
 
@@ -161,9 +114,6 @@ TrackRenderer.UpdateData({
 | `LODDistance` | `number?` | Unchanged | New low-detail distance threshold, in studs. |
 | `IsActive` | `boolean?` | Unchanged | Starts or stops rendering the track. |
 | `ForceLOD` | `boolean?` | `false` | Forces low-detail rendering when true; false returns to automatic LOD. |
-| `GroundCheckDistance` | `number?` | Unchanged | Changes the maximum downward ground-check ray length for this track at runtime. |
-| `GroundCheckBlacklist` | `{string}?` | Unchanged | Replaces the wheel blacklist at runtime; pass `{}` to clear it. |
-| `GroundCheckOverrides` | `{[string]: {GroundCheckSample}}?` | Unchanged | Replaces per-wheel samples at runtime; pass `{}` to clear overrides. |
 
 Returns `true` if the track is known to the selected simulation, otherwise `false`. In Parallel mode, the update is dispatched asynchronously to the owning worker.
 
