@@ -424,6 +424,57 @@ local function InitializeTrackData(trackData: TypeDef.TrackData, wheelParts: { I
 	BuildLODParts(trackData, points, groundSamples)
 end
 
+local function GetGroundCorrectedPath(
+	lengthTable,
+	totalLength: number,
+	trackOffset: number,
+	offset: number,
+	numberOfParts: number,
+	partSize: Vector3,
+	groundSamples,
+	maxCorrectionDelta: number
+): { Vector3 }
+	local positions = table.create(numberOfParts)
+	local corrections = table.create(numberOfParts)
+
+	for index = 1, numberOfParts do
+		local t1 = (((index - 1) / numberOfParts) + offset) % 1
+		local t2 = ((index / numberOfParts) + offset) % 1
+		local position, face = LerpThroughPoints(t1, lengthTable, totalLength, trackOffset)
+		local nextPosition = LerpThroughPoints(t2, lengthTable, totalLength, trackOffset)
+		local targetCFrame = CFrame.lookAt(position, nextPosition, face)
+
+		positions[index] = position
+		corrections[index] = Utils.GetGroundCorrection(position, targetCFrame, partSize, groundSamples)
+	end
+
+	for _ = 1, 2 do
+		for index = 1, numberOfParts do
+			local nextIndex = index % numberOfParts + 1
+			corrections[nextIndex] = math.clamp(
+				corrections[nextIndex],
+				corrections[index] - maxCorrectionDelta,
+				corrections[index] + maxCorrectionDelta
+			)
+		end
+
+		for index = numberOfParts, 1, -1 do
+			local previousIndex = if index == 1 then numberOfParts else index - 1
+			corrections[previousIndex] = math.clamp(
+				corrections[previousIndex],
+				corrections[index] - maxCorrectionDelta,
+				corrections[index] + maxCorrectionDelta
+			)
+		end
+	end
+
+	for index, position in positions do
+		positions[index] = position + Vector3.new(0, corrections[index], 0)
+	end
+
+	return positions
+end
+
 local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, cameraPosition: Vector3?, lowQuality: boolean)
 	local variables = trackData.Variables
 	local mainPart = variables.MainPart
@@ -491,6 +542,20 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 
 	variables.Offset = (variables.Offset + (trackData.Speed * deltaTime) / totalLength) % 1
 
+	local correctedPath = nil
+	if groundCheckParams and groundSamples and #variables.Treads > 0 then
+		correctedPath = GetGroundCorrectedPath(
+			lengthTable,
+			totalLength,
+			trackOffset,
+			variables.Offset,
+			numberOfParts,
+			variables.Treads[1].Root.Size,
+			groundSamples,
+			settings.TrackLength * 0.5
+		)
+	end
+
 	for segment, tread in variables.Treads do
 		local t1 = (((segment - 1) / numberOfParts) + variables.Offset) % 1
 		local t2 = ((segment / numberOfParts) + variables.Offset) % 1
@@ -498,12 +563,10 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 		local pos1, face = LerpThroughPoints(t1, lengthTable, totalLength, trackOffset)
 		local pos2 = LerpThroughPoints(t2, lengthTable, totalLength, trackOffset)
 
-		if groundCheckParams then
-			local referenceCFrame = CFrame.lookAt((pos1 + pos2) / 2, pos2, face)
-			local correction1 = Utils.GetGroundCorrection(pos1, referenceCFrame, tread.Root.Size, groundSamples)
-			local correction2 = Utils.GetGroundCorrection(pos2, referenceCFrame, tread.Root.Size, groundSamples)
-			pos1 += Vector3.new(0, correction1, 0)
-			pos2 += Vector3.new(0, correction2, 0)
+		if correctedPath then
+			local nextIndex = segment % numberOfParts + 1
+			pos1 = correctedPath[segment]
+			pos2 = correctedPath[nextIndex]
 		end
 
 		local midpoint = (pos1 + pos2) / 2
@@ -513,20 +576,14 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 		if tread.MiddleRoot then
 			local t3 = ((segment + 1) / numberOfParts + variables.Offset) % 1
 			local pos3, face3 = LerpThroughPoints(t3, lengthTable, totalLength, trackOffset)
+			if correctedPath then
+				local nextIndex = (segment + 1) % numberOfParts + 1
+				pos3 = correctedPath[nextIndex]
+			end
 
 			local midpoint2 = (pos2 + pos3) / 2
 			local middlePoint = (midpoint + midpoint2) / 2
 			local middleCFrame = CFrame.lookAt(middlePoint, pos3, face3)
-
-			if groundCheckParams then
-				local correction = Utils.GetGroundCorrection(
-					middlePoint,
-					middleCFrame,
-					tread.MiddleRoot.Size,
-					groundSamples
-				)
-				middleCFrame += Vector3.new(0, correction, 0)
-			end
 
 			AppendMove(tread.MiddleRoot, middleCFrame)
 		end
