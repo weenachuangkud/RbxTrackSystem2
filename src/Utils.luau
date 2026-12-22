@@ -468,11 +468,16 @@ function module.ResolveGroundCheckWheels(
 	local resolved = {}
 	for index, wheel in wheels do
 		if not blacklisted[index] then
+			local hinge = hingeAttachments[index]
+			if root and not hinge then
+				warn(("[TrackRenderer] No HingeConstraint found for wheel '%s'; its ground-check direction will follow wheel rotation."):format(wheel.Name))
+			end
+
 			table.insert(resolved, {
 				Index = index,
 				Wheel = wheel,
-				WheelAttachment = if hingeAttachments[index] then hingeAttachments[index].WheelAttachment else nil,
-				ReferenceAttachment = if hingeAttachments[index] then hingeAttachments[index].ReferenceAttachment else nil,
+				WheelAttachment = if hinge then hinge.WheelAttachment else nil,
+				ReferenceAttachment = if hinge then hinge.ReferenceAttachment else nil,
 				Samples = resolvedOverrides[index],
 			})
 		end
