@@ -393,7 +393,8 @@ local function InitializeTrackData(trackData: TypeDef.TrackData, wheelParts: { I
 		then Utils.ResolveGroundCheckWheels(
 			wheels,
 			settings.GroundCheckBlacklist,
-			settings.GroundCheckOverrides
+			settings.GroundCheckOverrides,
+			mainPart.Parent
 		)
 		else {}
 
@@ -650,7 +651,7 @@ function module.UpdateData(data: TypeDef.TrackUpdateData): boolean
 	end
 	if data.GroundCheckBlacklist ~= nil or data.GroundCheckOverrides ~= nil then
 		trackData.Variables.GroundCheckWheels = if trackData.TrackSettings.GroundCheck
-			then Utils.ResolveGroundCheckWheels(trackData.Variables.Wheels, trackData.TrackSettings.GroundCheckBlacklist, trackData.TrackSettings.GroundCheckOverrides)
+			then Utils.ResolveGroundCheckWheels(trackData.Variables.Wheels, trackData.TrackSettings.GroundCheckBlacklist, trackData.TrackSettings.GroundCheckOverrides, trackData.Variables.MainPart.Parent)
 			else {}
 	end
 
