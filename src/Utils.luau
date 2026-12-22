@@ -347,49 +347,162 @@ function module.LerpThroughPoints(t: number, lengthtable: { Point }, totallength
 	return p1:Lerp(p2, segmentT), wheel.CFrame.RightVector
 end
 
-function module.GetGroundCheck(
-	wheels: { BasePart },
-	raycastParams: RaycastParams,
-	groundCheckDistance: number?,
-	groundCheckHeight: number?
-): (Vector3?, Vector3?, RaycastResult?)
-	local lowestWheel = nil
-	local lowestWheelY = math.huge
+local function ResolveWheelKeys(wheels: { BasePart }, key: string, settingName: string): { number }?
+	if type(key) ~= "string" then
+		warn(("[TrackRenderer] %s wheel keys must be strings."):format(settingName))
+		return nil
+	end
 
-	for _, wheel in wheels do
-		if wheel.Position.Y < lowestWheelY then
-			lowestWheel = wheel
-			lowestWheelY = wheel.Position.Y
+	local indexString, expectedName = string.match(key, "^(%d+)_(.+)$")
+	if indexString then
+		local index = tonumber(indexString)
+		local wheel = index and wheels[index]
+		if not wheel then
+			warn(("[TrackRenderer] %s references missing wheel index '%s'."):format(settingName, indexString))
+			return nil
+		end
+
+		local actualName = string.match(wheel.Name, "^%d+_(.+)$")
+		if expectedName ~= actualName then
+			warn(("[TrackRenderer] %s key '%s' does not match wheel '%s'."):format(settingName, key, wheel.Name))
+			return nil
+		end
+
+		return { index }
+	end
+
+	if string.match(key, "^%d+$") then
+		local index = tonumber(key)
+		if index and wheels[index] then
+			return { index }
+		end
+
+		warn(("[TrackRenderer] %s references missing wheel index '%s'."):format(settingName, key))
+		return nil
+	end
+
+	local matches = {}
+	for index, wheel in wheels do
+		local actualName = string.match(wheel.Name, "^%d+_(.+)$")
+		if actualName == key then
+			table.insert(matches, index)
 		end
 	end
 
-	if not lowestWheel then
-		return nil, nil, nil
+	if #matches == 0 then
+		warn(("[TrackRenderer] %s references unknown wheel '%s'."):format(settingName, key))
+		return nil
 	end
 
-	local halfSize = lowestWheel.Size * 0.5
-	local verticalExtent =
-		math.abs(lowestWheel.CFrame.RightVector.Y) * halfSize.X
-		+ math.abs(lowestWheel.CFrame.UpVector.Y) * halfSize.Y
-		+ math.abs(lowestWheel.CFrame.LookVector.Y) * halfSize.Z
-	local distance = math.max(groundCheckDistance or 5, 0)
-	local height = groundCheckHeight or 0
-	local bottomY = lowestWheel.Position.Y - verticalExtent
-	local origin = Vector3.new(lowestWheel.Position.X, bottomY + height, lowestWheel.Position.Z)
-	local direction = Vector3.new(0, -distance, 0)
-	local result = workspace:Raycast(origin, direction, raycastParams)
-
-	return origin, direction, result
+	return matches
 end
 
-function module.GetGroundY(
+function module.ResolveGroundCheckWheels(
 	wheels: { BasePart },
+	blacklist: { string }?,
+	overrides: { [string]: { { Offset: Vector3?, Direction: Vector3? } } }?
+)
+	local blacklisted = {}
+	local resolvedOverrides = {}
+
+	if blacklist then
+		for _, key in blacklist do
+			local indices = ResolveWheelKeys(wheels, key, "GroundCheckBlacklist")
+			if not indices then
+				return {}
+			end
+
+			for _, index in indices do
+				blacklisted[index] = true
+			end
+		end
+	end
+
+	if overrides then
+		for key, samples in overrides do
+			local indices = ResolveWheelKeys(wheels, key, "GroundCheckOverrides")
+			if not indices then
+				return {}
+			end
+			assert(type(samples) == "table" and #samples > 0, "GroundCheckOverrides entries must contain at least one sample")
+
+			for _, sample in samples do
+				assert(type(sample) == "table", "Ground-check samples must be tables")
+				assert(sample.Offset == nil or typeof(sample.Offset) == "Vector3", "Ground-check sample Offset must be a Vector3")
+				assert(sample.Direction == nil or (typeof(sample.Direction) == "Vector3" and sample.Direction.Magnitude > 0), "Ground-check sample Direction must be a non-zero Vector3")
+				assert(sample.GroundOffset == nil or type(sample.GroundOffset) == "number", "Ground-check sample GroundOffset must be a number")
+			end
+
+			for _, index in indices do
+				if resolvedOverrides[index] then
+					warn(("[TrackRenderer] GroundCheckOverrides contains multiple keys for wheel '%s'."):format(wheels[index].Name))
+					return {}
+				end
+				resolvedOverrides[index] = samples
+			end
+		end
+	end
+
+	local resolved = {}
+	for index, wheel in wheels do
+		if not blacklisted[index] then
+			table.insert(resolved, {
+				Index = index,
+				Wheel = wheel,
+				Samples = resolvedOverrides[index],
+			})
+		end
+	end
+
+	return resolved
+end
+
+function module.GetGroundCheck(
+	wheelConfigs,
 	raycastParams: RaycastParams,
-	groundCheckDistance: number?,
-	groundCheckHeight: number?
-): number?
-	local _, _, result = module.GetGroundCheck(wheels, raycastParams, groundCheckDistance, groundCheckHeight)
-	return if result then result.Position.Y else nil
+	groundCheckDistance: number?
+)
+	local distance = math.max(groundCheckDistance or 5, 0)
+	local results = {}
+
+	if distance <= 0 then
+		return results
+	end
+
+	for _, wheelConfig in wheelConfigs do
+		local wheel = wheelConfig.Wheel
+		local samples = wheelConfig.Samples
+		if not samples then
+			samples = {
+				{
+					Offset = Vector3.new(0, -wheel.Size.Y * 0.5, 0),
+					Direction = -Vector3.yAxis,
+				},
+			}
+		end
+
+		for sampleIndex, sample in samples do
+			local offset = sample.Offset or Vector3.zero
+			local worldDirection = sample.Direction or -Vector3.yAxis
+			local origin = wheel.Position + offset
+			local direction = worldDirection.Unit * distance
+			local result = workspace:Raycast(origin, direction, raycastParams)
+
+			table.insert(results, {
+				Wheel = wheel,
+				WheelIndex = wheelConfig.Index,
+				SampleIndex = sampleIndex,
+				Origin = origin,
+				Direction = direction,
+				Result = result,
+				HitPosition = if result then result.Position else nil,
+				-- Normal = if result then result.Normal else nil,
+				GroundOffset = sample.GroundOffset or 0,
+			})
+		end
+	end
+
+	return results
 end
 
 local GroundDebugFolder: Folder? = nil
@@ -439,33 +552,54 @@ local function CreateDebugRay(name: string, parent: Instance, color: Color3): Cy
 	return adornment
 end
 
-function module.UpdateGroundCheckDebug(id: number, origin: Vector3, direction: Vector3, hitPosition: Vector3?)
+function module.UpdateGroundCheckDebug(id: number, samples)
 	local debugParts = GroundDebugByID[id]
 	if not debugParts then
 		local trackFolder = Instance.new("Folder")
 		trackFolder.Name = tostring(id)
 		trackFolder.Parent = GetGroundDebugFolder()
-
 		debugParts = {
 			Folder = trackFolder,
-			Origin = CreateDebugSphere("Origin", trackFolder, Color3.fromRGB(255, 170, 0)),
-			Ray = CreateDebugRay("Ray", trackFolder, Color3.fromRGB(255, 60, 60)),
-			Hit = CreateDebugSphere("Hit", trackFolder, Color3.fromRGB(50, 255, 100)),
+			Samples = {},
 		}
 		GroundDebugByID[id] = debugParts
 	end
 
-	local rayEnd = hitPosition or (origin + direction)
-	local rayVector = rayEnd - origin
-	local visibleLength = rayVector.Magnitude
-	local midpoint = (origin + rayEnd) * 0.5
+	for index, sample in samples do
+		local sampleDebug = debugParts.Samples[index]
+		if not sampleDebug then
+			local sampleFolder = Instance.new("Folder")
+			sampleFolder.Name = tostring(index)
+			sampleFolder.Parent = debugParts.Folder
+			sampleDebug = {
+				Folder = sampleFolder,
+				Origin = CreateDebugSphere("Origin", sampleFolder, Color3.fromRGB(255, 170, 0)),
+				Ray = CreateDebugRay("Ray", sampleFolder, Color3.fromRGB(255, 60, 60)),
+				Hit = CreateDebugSphere("Hit", sampleFolder, Color3.fromRGB(50, 255, 100)),
+			}
+			debugParts.Samples[index] = sampleDebug
+		end
 
-	debugParts.Origin.CFrame = CFrame.new(origin)
-	debugParts.Ray.Height = math.max(visibleLength, 0.01)
-	debugParts.Ray.CFrame = CFrame.lookAt(midpoint, rayEnd)
-	debugParts.Ray.Color3 = if hitPosition then Color3.fromRGB(50, 255, 100) else Color3.fromRGB(255, 60, 60)
-	debugParts.Hit.CFrame = CFrame.new(rayEnd)
-	debugParts.Hit.Transparency = if hitPosition then 0 else 1
+		local rayEnd = sample.HitPosition or (sample.Origin + sample.Direction)
+		local rayVector = rayEnd - sample.Origin
+		local visibleLength = rayVector.Magnitude
+		local midpoint = (sample.Origin + rayEnd) * 0.5
+
+		sampleDebug.Origin.CFrame = CFrame.new(sample.Origin)
+		sampleDebug.Ray.Height = math.max(visibleLength, 0.01)
+		sampleDebug.Ray.CFrame = CFrame.lookAt(midpoint, rayEnd)
+		sampleDebug.Ray.Color3 = if sample.HitPosition then Color3.fromRGB(50, 255, 100) else Color3.fromRGB(255, 60, 60)
+		sampleDebug.Hit.CFrame = CFrame.new(rayEnd)
+		sampleDebug.Hit.Transparency = if sample.HitPosition then 0 else 1
+	end
+
+	for index = #samples + 1, #debugParts.Samples do
+		local sampleDebug = debugParts.Samples[index]
+		if sampleDebug then
+			sampleDebug.Folder:Destroy()
+			debugParts.Samples[index] = nil
+		end
+	end
 end
 
 function module.ClearGroundCheckDebug(id: number)
@@ -482,10 +616,25 @@ function module.GetGroundCorrection(
 	position: Vector3,
 	targetCFrame: CFrame,
 	partSize: Vector3,
-	groundOffset: number,
-	groundY: number?
+	groundSamples
 ): number
-	if groundY == nil then
+	local nearestGroundY = nil
+	local nearestGroundOffset = 0
+	local nearestDistance = math.huge
+
+	for _, sample in groundSamples or {} do
+		if sample.HitPosition then
+			local difference = sample.HitPosition - position
+			local distance = difference.X * difference.X + difference.Z * difference.Z
+			if distance < nearestDistance then
+				nearestDistance = distance
+				nearestGroundY = sample.HitPosition.Y
+				nearestGroundOffset = sample.GroundOffset or 0
+			end
+		end
+	end
+
+	if nearestGroundY == nil then
 		return 0
 	end
 
@@ -496,7 +645,7 @@ function module.GetGroundCorrection(
 	) / 2
 
 	local bottomY = position.Y - halfHeight
-	return math.max(0, groundY + groundOffset - bottomY)
+	return math.max(0, nearestGroundY + nearestGroundOffset - bottomY)
 end
 
 return module
