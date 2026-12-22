@@ -104,7 +104,6 @@ TrackRenderer.UpdateData({
     LODDistance = 150,
     IsActive = true,
     ForceLOD = false,
-
 })
 ```
 
