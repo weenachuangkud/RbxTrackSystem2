@@ -622,8 +622,8 @@ function module.GetGroundCorrection(
 	local nearestDistance = math.huge
 
 	for _, sample in groundSamples or {} do
-		if sample.HitPosition and sample.Origin and sample.Wheel then
-			local distance = (sample.Origin - position).Magnitude
+		if sample.HitPosition and sample.Wheel then
+			local distance = (sample.HitPosition - position).Magnitude
 			local influenceRadius = sample.Wheel.Size.Z * 0.5 + partSize.Z
 
 			if distance <= influenceRadius and distance < nearestDistance then
