@@ -520,7 +520,6 @@ local function UpdateTrack(
 			numberOfParts,
 			variables.Treads[1].Root.Size,
 			groundSamples,
-			settings.TrackLength * 0.5
 		)
 	end
 
@@ -539,7 +538,7 @@ local function UpdateTrack(
 		end
 
 		local midpoint = (pos1 + pos2) / 2
-		local targetCFrame = CFrame.lookAt(midpoint, pos2, face)
+		local targetCFrame = Utils.GetPathCFrame(midpoint, pos2, face)
 		AppendMove(tread.Root, targetCFrame)
 
 		if tread.MiddleRoot then
@@ -552,7 +551,7 @@ local function UpdateTrack(
 
 			local midpoint2 = (pos2 + pos3) / 2
 			local middlePoint = (midpoint + midpoint2) / 2
-			local middleCFrame = CFrame.lookAt(middlePoint, pos3, face3)
+			local middleCFrame = Utils.GetPathCFrame(middlePoint, pos3, face3)
 
 			AppendMove(tread.MiddleRoot, middleCFrame)
 		end
