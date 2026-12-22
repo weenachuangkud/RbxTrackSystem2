@@ -219,7 +219,8 @@ local function CreateLODPart(
 	targetCFrame: CFrame,
 	length: number,
 	groundSamples,
-	partIndex: number
+	partIndex: number,
+	applyGroundCheck: boolean
 )
 	if length <= EPSILON then
 		return
@@ -243,12 +244,14 @@ local function CreateLODPart(
 		length
 	)
 
-	local correction = Utils.GetGroundCorrection(
-		targetCFrame.Position,
-		targetCFrame,
-		lodPart.Size,
-		groundSamples
-	)
+	local correction = if applyGroundCheck
+		then Utils.GetGroundCorrection(
+			targetCFrame.Position,
+			targetCFrame,
+			lodPart.Size,
+			groundSamples
+		)
+		else 0
 	lodPart.CFrame = targetCFrame + Vector3.new(0, correction, 0)
 end
 
@@ -258,13 +261,13 @@ local function BuildLODParts(
 	groundSamples
 )
 	local partIndex = 0
-	local function AddLODPart(targetCFrame: CFrame, length: number)
+	local function AddLODPart(targetCFrame: CFrame, length: number, applyGroundCheck: boolean)
 		if length <= EPSILON then
 			return
 		end
 
 		partIndex += 1
-		CreateLODPart(trackData, targetCFrame, length, groundSamples, partIndex)
+		CreateLODPart(trackData, targetCFrame, length, groundSamples, partIndex, applyGroundCheck)
 	end
 
 	for index = 1, #points - 1 do
@@ -299,7 +302,7 @@ local function BuildLODParts(
 					wheel.CFrame.RightVector
 				)
 
-				AddLODPart(targetCFrame, vector.magnitude(pos2 - pos1))
+				AddLODPart(targetCFrame, vector.magnitude(pos2 - pos1), false)
 			end
 
 			local lineEnd: vector = nextPoint[1]
@@ -313,7 +316,7 @@ local function BuildLODParts(
 					wheel.CFrame.RightVector
 				)
 
-				AddLODPart(targetCFrame, lineLength)
+				AddLODPart(targetCFrame, lineLength, true)
 			end
 		else
 			local p1: vector = currentPoint[1]
@@ -329,7 +332,7 @@ local function BuildLODParts(
 					wheel.CFrame.RightVector
 				)
 
-				AddLODPart(targetCFrame, lineLength)
+				AddLODPart(targetCFrame, lineLength, true)
 			end
 		end
 	end
