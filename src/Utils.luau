@@ -514,13 +514,7 @@ function module.GetGroundCheck(
 			local offset = sample.Offset or Vector3.zero
 			local localDirection = sample.Direction or -Vector3.yAxis
 			local origin = wheel.Position + offset
-			local direction
-			if wheelConfig.WheelAttachment and wheelConfig.ReferenceAttachment then
-				local attachmentDirection = wheelConfig.WheelAttachment.CFrame:Inverse():VectorToWorldSpace(localDirection.Unit)
-				direction = wheelConfig.ReferenceAttachment.WorldCFrame:VectorToWorldSpace(attachmentDirection) * distance
-			else
-				direction = wheel.CFrame:VectorToWorldSpace(localDirection.Unit) * distance
-			end
+			local direction = wheel.CFrame:VectorToWorldSpace(localDirection.Unit) * distance
 			local result = workspace:Raycast(origin, direction, raycastParams)
 
 			table.insert(results, {
