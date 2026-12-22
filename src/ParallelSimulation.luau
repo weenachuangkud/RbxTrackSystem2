@@ -519,7 +519,7 @@ local function UpdateTrack(
 			variables.Offset,
 			numberOfParts,
 			variables.Treads[1].Root.Size,
-			groundSamples,
+			groundSamples
 		)
 	end
 
