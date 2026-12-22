@@ -400,7 +400,8 @@ end
 function module.ResolveGroundCheckWheels(
 	wheels: { BasePart },
 	blacklist: { string }?,
-	overrides: { [string]: { { Offset: Vector3?, Direction: Vector3? } } }?
+	overrides: { [string]: { { Offset: Vector3?, Direction: Vector3? } } }?,
+	root: Instance?
 )
 	local blacklisted = {}
 	local resolvedOverrides = {}
@@ -443,12 +444,35 @@ function module.ResolveGroundCheckWheels(
 		end
 	end
 
+	local hingeAttachments = {}
+	if root then
+		for _, descendant in root:GetDescendants() do
+			if descendant:IsA("HingeConstraint") then
+				local attachment0 = descendant.Attachment0
+				local attachment1 = descendant.Attachment1
+				if attachment0 and attachment1 then
+					for index, wheel in wheels do
+						if attachment0.Parent == wheel then
+							hingeAttachments[index] = { WheelAttachment = attachment0, ReferenceAttachment = attachment1 }
+							break
+						elseif attachment1.Parent == wheel then
+							hingeAttachments[index] = { WheelAttachment = attachment1, ReferenceAttachment = attachment0 }
+							break
+						end
+					end
+				end
+			end
+		end
+	end
+
 	local resolved = {}
 	for index, wheel in wheels do
 		if not blacklisted[index] then
 			table.insert(resolved, {
 				Index = index,
 				Wheel = wheel,
+				WheelAttachment = if hingeAttachments[index] then hingeAttachments[index].WheelAttachment else nil,
+				ReferenceAttachment = if hingeAttachments[index] then hingeAttachments[index].ReferenceAttachment else nil,
 				Samples = resolvedOverrides[index],
 			})
 		end
@@ -485,7 +509,13 @@ function module.GetGroundCheck(
 			local offset = sample.Offset or Vector3.zero
 			local localDirection = sample.Direction or -Vector3.yAxis
 			local origin = wheel.Position + offset
-			local direction = wheel.CFrame:VectorToWorldSpace(localDirection.Unit) * distance
+			local direction
+			if wheelConfig.WheelAttachment and wheelConfig.ReferenceAttachment then
+				local attachmentDirection = wheelConfig.WheelAttachment.CFrame:Inverse():VectorToWorldSpace(localDirection.Unit)
+				direction = wheelConfig.ReferenceAttachment.WorldCFrame:VectorToWorldSpace(attachmentDirection) * distance
+			else
+				direction = wheel.CFrame:VectorToWorldSpace(localDirection.Unit) * distance
+			end
 			local result = workspace:Raycast(origin, direction, raycastParams)
 
 			table.insert(results, {
