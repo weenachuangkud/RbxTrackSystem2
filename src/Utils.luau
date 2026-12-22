@@ -687,43 +687,91 @@ function module.GetGroundCorrectedPath(
 ): { Vector3 }
 	local positions = table.create(numberOfParts)
 	local corrections = table.create(numberOfParts)
+	local smoothedCorrections = table.create(numberOfParts)
 
 	for index = 1, numberOfParts do
-		local t1 = (((index - 1) / numberOfParts) + offset) % 1
-		local t2 = ((index / numberOfParts) + offset) % 1
-		local position, face = module.LerpThroughPoints(t1, lengthTable, totalLength, trackOffset)
-		local nextPosition = module.LerpThroughPoints(t2, lengthTable, totalLength, trackOffset)
+		local t = (((index - 1) / numberOfParts) + offset) % 1
+		local nextT = ((index / numberOfParts) + offset) % 1
+		local position, face = module.LerpThroughPoints(t, lengthTable, totalLength, trackOffset)
+		local nextPosition = module.LerpThroughPoints(nextT, lengthTable, totalLength, trackOffset)
 		local targetCFrame = CFrame.lookAt(position, nextPosition, face)
 
 		positions[index] = position
 		corrections[index] = module.GetGroundCorrection(position, targetCFrame, partSize, groundSamples)
 	end
 
+	-- Filter isolated ray hits before applying them to the closed tread path.
+	for index = 1, numberOfParts do
+		local previousIndex = if index == 1 then numberOfParts else index - 1
+		local nextIndex = index % numberOfParts + 1
+		smoothedCorrections[index] = (
+			corrections[previousIndex]
+			+ corrections[index] * 2
+			+ corrections[nextIndex]
+		) * 0.25
+	end
+
+	-- Limit vertical change between connected tread centers.
 	for _ = 1, 2 do
 		for index = 1, numberOfParts do
 			local nextIndex = index % numberOfParts + 1
-			corrections[nextIndex] = math.clamp(
-				corrections[nextIndex],
-				corrections[index] - maxCorrectionDelta,
-				corrections[index] + maxCorrectionDelta
+			smoothedCorrections[nextIndex] = math.clamp(
+				smoothedCorrections[nextIndex],
+				smoothedCorrections[index] - maxCorrectionDelta,
+				smoothedCorrections[index] + maxCorrectionDelta
 			)
 		end
 
 		for index = numberOfParts, 1, -1 do
 			local previousIndex = if index == 1 then numberOfParts else index - 1
-			corrections[previousIndex] = math.clamp(
-				corrections[previousIndex],
-				corrections[index] - maxCorrectionDelta,
-				corrections[index] + maxCorrectionDelta
+			smoothedCorrections[previousIndex] = math.clamp(
+				smoothedCorrections[previousIndex],
+				smoothedCorrections[index] - maxCorrectionDelta,
+				smoothedCorrections[index] + maxCorrectionDelta
 			)
 		end
 	end
 
+	local correctedPoints = table.create(numberOfParts)
 	for index, position in positions do
-		positions[index] = position + Vector3.new(0, corrections[index], 0)
+		correctedPoints[index] = position + Vector3.new(0, smoothedCorrections[index], 0)
 	end
 
-	return positions
+	-- Rebuild the closed path at equal arc-length intervals so each tread
+	-- uses the same shared endpoints and cannot bunch up at a corrected corner.
+	local cumulativeLengths = table.create(numberOfParts + 1)
+	cumulativeLengths[1] = 0
+	local correctedLength = 0
+
+	for index = 1, numberOfParts do
+		local nextIndex = index % numberOfParts + 1
+		correctedLength += (correctedPoints[nextIndex] - correctedPoints[index]).Magnitude
+		cumulativeLengths[index + 1] = correctedLength
+	end
+
+	if correctedLength <= 1e-4 then
+		return correctedPoints
+	end
+
+	local resampledPoints = table.create(numberOfParts)
+	local segmentIndex = 1
+
+	for index = 1, numberOfParts do
+		local targetDistance = correctedLength * ((index - 1) / numberOfParts)
+
+		while segmentIndex < numberOfParts and cumulativeLengths[segmentIndex + 1] < targetDistance do
+			segmentIndex += 1
+		end
+
+		local startDistance = cumulativeLengths[segmentIndex]
+		local segmentLength = cumulativeLengths[segmentIndex + 1] - startDistance
+		local alpha = if segmentLength > 1e-4 then (targetDistance - startDistance) / segmentLength else 0
+		local nextIndex = segmentIndex % numberOfParts + 1
+
+		resampledPoints[index] = correctedPoints[segmentIndex]:Lerp(correctedPoints[nextIndex], alpha)
+	end
+
+	return resampledPoints
 end
 
 return module
