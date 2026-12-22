@@ -181,7 +181,6 @@ local function SetActive(trackData: TypeDef.TrackData, enabled: boolean)
 	local isRegistered = trackData._ActiveIndex ~= nil
 	if isRegistered == enabled then
 		trackData.IsActive = enabled
-		
 		return
 	end
 
@@ -243,7 +242,7 @@ end
 
 local function BuildLODParts(
 	trackData: TypeDef.TrackData,
-	points,
+	points
 )
 	local partIndex = 0
 	local function AddLODPart(targetCFrame: CFrame, length: number)
@@ -389,7 +388,7 @@ local function InitializeTrackData(trackData: TypeDef.TrackData, wheelParts: { I
 	local trackOffset = settings.TrackOffset or 0
 
 	local points = Utils.ReturnPoints(wheels, wheelTypes, trackOffset)
-		local _, totalLength = GetTotalLength(points, trackOffset)
+	local _, totalLength = GetTotalLength(points, trackOffset)
 
 	assert(totalLength > EPSILON, "Calculated track path length must be greater than zero")
 
@@ -464,7 +463,6 @@ local function UpdateTrack(
 
 		local midpoint = (pos1 + pos2) / 2
 		local targetCFrame = CFrame.lookAt(midpoint, pos2, face)
-
 		AppendMove(tread.Root, targetCFrame)
 
 		if tread.MiddleRoot then
@@ -474,7 +472,6 @@ local function UpdateTrack(
 			local midpoint2 = (pos2 + pos3) / 2
 			local middlePoint = (midpoint + midpoint2) / 2
 			local middleCFrame = CFrame.lookAt(middlePoint, pos3, face3)
-
 			AppendMove(tread.MiddleRoot, middleCFrame)
 		end
 	end
