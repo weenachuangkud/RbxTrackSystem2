@@ -620,20 +620,25 @@ function module.GetGroundCorrection(
 ): number
 	local nearestSamples = {}
 	for _, sample in groundSamples or {} do
-		if sample.HitPosition then
-			local distance = (sample.HitPosition - position).Magnitude
-			if #nearestSamples < 2 then
-				table.insert(nearestSamples, {
-					Distance = distance,
-					GroundY = sample.HitPosition.Y + (sample.GroundOffset or 0),
-				})
-			else
-				local farthestIndex = if nearestSamples[1].Distance > nearestSamples[2].Distance then 1 else 2
-				if distance < nearestSamples[farthestIndex].Distance then
-					nearestSamples[farthestIndex] = {
+		if sample.HitPosition and sample.Origin and sample.Wheel then
+			local difference = sample.Origin - position
+			local distance = Vector2.new(difference.X, difference.Z).Magnitude
+			local influenceRadius = sample.Wheel.Size.Z * 0.5 + partSize.Z
+
+			if distance <= influenceRadius then
+				if #nearestSamples < 2 then
+					table.insert(nearestSamples, {
 						Distance = distance,
 						GroundY = sample.HitPosition.Y + (sample.GroundOffset or 0),
-					}
+					})
+				else
+					local farthestIndex = if nearestSamples[1].Distance > nearestSamples[2].Distance then 1 else 2
+					if distance < nearestSamples[farthestIndex].Distance then
+						nearestSamples[farthestIndex] = {
+							Distance = distance,
+							GroundY = sample.HitPosition.Y + (sample.GroundOffset or 0),
+						}
+					end
 				end
 			end
 		end
@@ -651,7 +656,7 @@ function module.GetGroundCorrection(
 		local weightedGroundY = 0
 
 		for _, sample in nearestSamples do
-			local weight = 1 / math.max(sample.Distance, 0.01)
+			local weight = 1 / math.max(sample.Distance, 0.05)
 			totalWeight += weight
 			weightedGroundY += sample.GroundY * weight
 		end
@@ -666,7 +671,7 @@ function module.GetGroundCorrection(
 	) / 2
 
 	local bottomY = position.Y - halfHeight
-	return math.max(0, groundY - bottomY)
+	return math.clamp(groundY - bottomY, 0, partSize.Z)
 end
 
 return module
