@@ -500,14 +500,12 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 		local t1 = (((segment - 1) / numberOfParts) + variables.Offset) % 1
 		local t2 = ((segment / numberOfParts) + variables.Offset) % 1
 
-		local pos1, _, _, startIsCurve = LerpThroughPoints(t1, lengthTable, totalLength, trackOffset)
-		local pos2, face2, direction2, endIsCurve = LerpThroughPoints(t2, lengthTable, totalLength, trackOffset)
+		local pos1, face, _, startIsCurve = LerpThroughPoints(t1, lengthTable, totalLength, trackOffset)
+		local pos2, face2, _, endIsCurve = LerpThroughPoints(t2, lengthTable, totalLength, trackOffset)
 		local midpointT = (t1 + 0.5 / numberOfParts) % 1
-		local midpoint, face, midpointDirection, midpointIsCurve = LerpThroughPoints(midpointT, lengthTable, totalLength, trackOffset)
+		local _, _, _, midpointIsCurve = LerpThroughPoints(midpointT, lengthTable, totalLength, trackOffset)
+		local midpoint = (pos1 + pos2) / 2
 		local direction = pos2 - pos1
-		if direction.Magnitude <= EPSILON then
-			direction = midpointDirection
-		end
 		local targetCFrame = Utils.GetPathCFrame(midpoint, direction, face)
 
 		if groundCheckParams and not startIsCurve and not midpointIsCurve and not endIsCurve then
@@ -523,11 +521,16 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 		AppendMove(tread.Root, targetCFrame)
 
 		if tread.MiddleRoot then
-			local middleCFrame = Utils.GetPathCFrame(pos2, direction2, face2)
+			local t3 = ((segment + 1) / numberOfParts + variables.Offset) % 1
+			local pos3 = LerpThroughPoints(t3, lengthTable, totalLength, trackOffset)
+			local midpoint2 = (pos2 + pos3) / 2
+			local middlePoint = (midpoint + midpoint2) / 2
+			local middleDirection = pos3 - pos2
+			local middleCFrame = Utils.GetPathCFrame(middlePoint, middleDirection, face2)
 
 			if groundCheckParams and not endIsCurve then
 				local correction = Utils.GetGroundCorrection(
-					pos2,
+					middlePoint,
 					middleCFrame,
 					tread.MiddleRoot.Size,
 					groundSamples
