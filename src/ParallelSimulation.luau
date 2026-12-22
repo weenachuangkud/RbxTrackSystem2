@@ -512,7 +512,7 @@ local function UpdateTrack(
 
 	local correctedPath = nil
 	if groundCheckParams and groundSamples and treadCount > 0 then
-		correctedPath = GetGroundCorrectedPath(
+		correctedPath = Utils.GetGroundCorrectedPath(
 			lengthTable,
 			totalLength,
 			trackOffset,
