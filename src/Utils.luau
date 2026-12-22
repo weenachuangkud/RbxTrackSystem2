@@ -74,8 +74,8 @@ function module.GetExternalTangentPoint(c1pos: vector, radi1: number, c2pos: vec
 		return vector.create(0,0,0), vector.create(0,0,0)
 	end
 	local u = vector.normalize(dir)
-	local costheta = (radi1 - radi2) / distance
-	local sinthera = math.sqrt(1 - costheta^2)
+	local costheta = math.clamp((radi1 - radi2) / distance, -1, 1)
+	local sinthera = math.sqrt(math.max(0, 1 - costheta^2))
 	local n0 = vector.normalize(vector.cross(rv, u))
 	local n = u * costheta + n0 * sinthera
 	local t1 = c1pos - radi1 * n
@@ -204,7 +204,8 @@ function module.CreateCircularArc(center: vector, point1: vector, point2: vector
 	lookVector = lookVector * -1
 	local v1 = vector.normalize(point1 - center)
 	local v2 = vector.normalize(point2 - center)
-	local angle = -math.acos(vector.dot(v1, v2))
+	local dot = math.clamp(vector.dot(v1, v2), -1, 1)
+	local angle = -math.acos(dot)
 	local cross = vector.cross(v1, v2)
 	
 	if vector.dot(cross, lookVector) < 0 then
