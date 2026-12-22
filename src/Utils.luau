@@ -400,8 +400,7 @@ end
 function module.ResolveGroundCheckWheels(
 	wheels: { BasePart },
 	blacklist: { string }?,
-	overrides: { [string]: { { Offset: Vector3?, Direction: Vector3? } } }?,
-	root: Instance?
+	overrides: { [string]: { { Offset: Vector3?, Direction: Vector3? } } }?
 )
 	local blacklisted = {}
 	local resolvedOverrides = {}
@@ -444,40 +443,12 @@ function module.ResolveGroundCheckWheels(
 		end
 	end
 
-	local hingeAttachments = {}
-	if root then
-		for _, descendant in root:GetDescendants() do
-			if descendant:IsA("HingeConstraint") then
-				local attachment0 = descendant.Attachment0
-				local attachment1 = descendant.Attachment1
-				if attachment0 and attachment1 then
-					for index, wheel in wheels do
-						if attachment0.Parent == wheel then
-							hingeAttachments[index] = { WheelAttachment = attachment0, ReferenceAttachment = attachment1 }
-							break
-						elseif attachment1.Parent == wheel then
-							hingeAttachments[index] = { WheelAttachment = attachment1, ReferenceAttachment = attachment0 }
-							break
-						end
-					end
-				end
-			end
-		end
-	end
-
 	local resolved = {}
 	for index, wheel in wheels do
 		if not blacklisted[index] then
-			local hinge = hingeAttachments[index]
-			if root and not hinge then
-				warn(("[TrackRenderer] No HingeConstraint found for wheel '%s'; its ground-check direction will follow wheel rotation."):format(wheel.Name))
-			end
-
 			table.insert(resolved, {
 				Index = index,
 				Wheel = wheel,
-				WheelAttachment = if hinge then hinge.WheelAttachment else nil,
-				ReferenceAttachment = if hinge then hinge.ReferenceAttachment else nil,
 				Samples = resolvedOverrides[index],
 			})
 		end
