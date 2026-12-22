@@ -518,19 +518,16 @@ local function UpdateTrack(
 		local pos1, face = LerpThroughPoints(t1, lengthTable, totalLength, trackOffset)
 		local pos2 = LerpThroughPoints(t2, lengthTable, totalLength, trackOffset)
 
-		local midpoint = (pos1 + pos2) / 2
-		local targetCFrame = CFrame.lookAt(midpoint, pos2, face)
-
 		if groundCheckParams then
-			local correction = Utils.GetGroundCorrection(
-				midpoint,
-				targetCFrame,
-				tread.Root.Size,
-				groundSamples
-			)
-			targetCFrame += Vector3.new(0, correction, 0)
+			local referenceCFrame = CFrame.lookAt((pos1 + pos2) / 2, pos2, face)
+			local correction1 = Utils.GetGroundCorrection(pos1, referenceCFrame, tread.Root.Size, groundSamples)
+			local correction2 = Utils.GetGroundCorrection(pos2, referenceCFrame, tread.Root.Size, groundSamples)
+			pos1 += Vector3.new(0, correction1, 0)
+			pos2 += Vector3.new(0, correction2, 0)
 		end
 
+		local midpoint = (pos1 + pos2) / 2
+		local targetCFrame = CFrame.lookAt(midpoint, pos2, face)
 		AppendMove(tread.Root, targetCFrame)
 
 		if tread.MiddleRoot then
