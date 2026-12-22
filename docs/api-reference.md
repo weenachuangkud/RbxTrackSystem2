@@ -58,7 +58,7 @@ settings.GroundCheckDebug = true
 | `TrackModel` | `(Model \| BasePart)?` | `nil` | Detailed tread template. Required before creating a track. |
 | `TrackLength` | `number` | `100` | Target length of each detailed tread segment, in studs. |
 | `TrackOffset` | `number?` | `0` | Moves the track path away from or toward the wheel centers, in studs. Positive values move outward; negative values move inward. |
-| `GroundCheck` | `boolean?` | `false` | Checks every wheel by default and applies local ground corrections to nearby tread segments. |
+| `GroundCheck` | `boolean?` | `false` | Checks every wheel by default and adjusts nearby straight track runs without changing wheel arcs or the upper run. |
 | `GroundCheckDistance` | `number?` | `5` | Ray length for each configured wheel sample, in studs. |
 | `GroundCheckDebug` | `boolean?` | `false` | Draws the ground-check ray. Orange marks the origin, green indicates a hit, and red indicates a miss. |
 | `LowDetailPartWidth` | `number` | `1` | Width of generated low-detail parts. |
@@ -72,7 +72,7 @@ A template can be a `BasePart` or a `Model`. A model must contain a `BasePart` n
 | Property | Type | Default | Description |
 |---|---|---:|---|
 | `GroundCheckBlacklist` | `{string}?` | `{}` | Wheel keys to exclude. Every wheel not listed is checked. |
-| `GroundCheckOverrides` | `{[string]: {GroundCheckSample}}?` | `{}` | Replaces the default sample list for the selected wheel. Each sample can set a local-space `Offset` and `Direction`, plus an optional `GroundOffset` for tread clearance from that sample's hit position. Positive values move the tread away from the ground; negative values move it toward the ground. Omitted `GroundOffset` defaults to zero. |
+| `GroundCheckOverrides` | `{[string]: {GroundCheckSample}}?` | `{}` | Replaces the default sample list for the selected wheel. Each sample can set a world-space `Offset` and `Direction`, plus an optional `GroundOffset` for tread clearance from that sample's hit position. Positive values move the tread away from the ground; negative values move it toward the ground. Omitted `GroundOffset` defaults to zero. |
 
 Wheel keys accept:
 
@@ -80,7 +80,7 @@ Wheel keys accept:
 - `"1_Idler"` — wheel index 1, with its `Idler` name suffix verified.
 - `"Idler"` — resolve every wheel with that name suffix. In `GroundCheckBlacklist`, all matches are excluded. In `GroundCheckOverrides`, the same sample configuration is applied to all matches.
 
-A name-suffix key can match multiple wheels; the same override sample list is applied to every match. Do not configure the same wheel through multiple override keys. Both `Offset` and `Direction` are local to the wheel and transformed through its `CFrame`. `Direction` defaults to `-Vector3.yAxis`. Multiple samples can be used on one wheel, including rays in opposite directions.
+A name-suffix key can match multiple wheels; the same override sample list is applied to every match. Do not configure the same wheel through multiple override keys. `Offset` is added directly to the wheel's world position, and `Direction` is a world-space direction. Neither value rotates with wheel spin. `Direction` defaults to world `-Vector3.yAxis`. Multiple samples can be used on one wheel, including rays in opposite directions.
 
 ```lua
 settings.GroundCheckBlacklist = { "1", "2_Idler" }
@@ -161,9 +161,9 @@ TrackRenderer.UpdateData({
 | `LODDistance` | `number?` | Unchanged | New low-detail distance threshold, in studs. |
 | `IsActive` | `boolean?` | Unchanged | Starts or stops rendering the track. |
 | `ForceLOD` | `boolean?` | `false` | Forces low-detail rendering when true; false returns to automatic LOD. |
-| `GroundCheckDistance` | `number?` | Unchanged | Changes the maximum downward ground-check ray length for this track at runtime. |
+| `GroundCheckDistance` | `number?` | Unchanged | Changes the maximum ground-check ray length for this track at runtime. |
 | `GroundCheckBlacklist` | `{string}?` | Unchanged | Replaces the wheel blacklist at runtime; pass `{}` to clear it. |
-| `GroundCheckOverrides` | `{[string]: {GroundCheckSample}}?` | Unchanged | Replaces per-wheel samples at runtime; pass `{}` to clear overrides. |
+| `GroundCheckOverrides` | `{[string]: {GroundCheckSample}}?` | Unchanged | Replaces per-wheel samples at runtime; pass `{}` to clear overrides. `Offset` and `Direction` use world space, and `GroundOffset` controls tread clearance from the hit. |
 
 Returns `true` if the track is known to the selected simulation, otherwise `false`. In Parallel mode, the update is dispatched asynchronously to the owning worker.
 
