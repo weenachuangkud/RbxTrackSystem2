@@ -493,7 +493,7 @@ local function UpdateTrack(trackData: TypeDef.TrackData, deltaTime: number, came
 
 	local correctedPath = nil
 	if groundCheckParams and groundSamples and #variables.Treads > 0 then
-		correctedPath = GetGroundCorrectedPath(
+		correctedPath = Utils.GetGroundCorrectedPath(
 			lengthTable,
 			totalLength,
 			trackOffset,
