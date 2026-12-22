@@ -520,10 +520,14 @@ local function UpdateTrack(
 		local t1 = (((segment - 1) / numberOfParts) + variables.Offset) % 1
 		local t2 = ((segment / numberOfParts) + variables.Offset) % 1
 
-		local _, _, _, startIsCurve = LerpThroughPoints(t1, lengthTable, totalLength, trackOffset)
+		local pos1, _, _, startIsCurve = LerpThroughPoints(t1, lengthTable, totalLength, trackOffset)
 		local pos2, face2, direction2, endIsCurve = LerpThroughPoints(t2, lengthTable, totalLength, trackOffset)
 		local midpointT = (t1 + 0.5 / numberOfParts) % 1
-		local midpoint, face, direction, midpointIsCurve = LerpThroughPoints(midpointT, lengthTable, totalLength, trackOffset)
+		local midpoint, face, midpointDirection, midpointIsCurve = LerpThroughPoints(midpointT, lengthTable, totalLength, trackOffset)
+		local direction = pos2 - pos1
+		if direction.Magnitude <= EPSILON then
+			direction = midpointDirection
+		end
 		local targetCFrame = Utils.GetPathCFrame(midpoint, direction, face)
 
 		if groundCheckParams and not startIsCurve and not midpointIsCurve and not endIsCurve then
